@@ -92,20 +92,19 @@ function TrendSparks({
             {series.map((s) => {
               const v = row.get(s);
               const selected = s.key === selectedKey;
-              const h = Math.max(
-                selected ? 28 : v > 0 ? 12 : 2,
-                Math.round((v / row.max) * 36),
-              );
+              const h = Math.max(v > 0 ? 4 : 2, Math.round((v / row.max) * 36));
               return (
                 <button
                   key={s.key}
                   type="button"
-                  className={`trend-bar ${selected ? "active" : ""}`}
-                  style={{ height: h }}
+                  className={`trend-col ${selected ? "active" : ""}`}
                   title={`${s.label}: ${v}`}
                   onClick={() => onSelect(s.key)}
                 >
-                  {selected ? row.format(v) : null}
+                  {selected && (
+                    <span className="trend-value">{row.format(v)}</span>
+                  )}
+                  <span className="trend-bar" style={{ height: h }} />
                 </button>
               );
             })}

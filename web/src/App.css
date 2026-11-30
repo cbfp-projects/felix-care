@@ -101,28 +101,39 @@
   grid-template-columns: repeat(7, 1fr);
   gap: 4px;
   align-items: end;
-  height: 40px;
+  min-height: 52px;
+}
+
+.trend-col {
+  height: 100%;
+  min-height: 52px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.trend-value {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
 }
 
 .trend-bar {
   width: 100%;
   min-height: 2px;
-  border: none;
   border-radius: 4px 4px 2px 2px;
-  padding: 0;
   background: color-mix(in srgb, var(--accent) 35%, var(--line));
-  color: var(--accent-fg);
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.trend-bar.active {
+.trend-col.active .trend-bar {
   background: var(--accent);
-  min-width: 0;
 }
 
 .day-nav {
