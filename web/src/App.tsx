@@ -3,8 +3,8 @@ import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
 import type { CareLog, DiaperKind, LogEntry } from "./types";
 import {
   dayKey,
+  formatClock,
   formatDayHeading,
-  formatEntryTime,
   fromDatetimeLocalValue,
   isoToDatetimeLocal,
   shiftDayKey,
@@ -371,19 +371,32 @@ export default function App() {
           {dayEntries.map((e) => (
             <li key={e.id}>
               <button type="button" className="row-btn" onClick={() => openEdit(e)}>
-                <div>
-                  <div className="tag">
-                    {e.type === "feed" ? "biberon" : "diaper"}
-                  </div>
-                  <div>
+                <span className="row-main">
+                  {e.type === "feed" ? (
+                    <span className="glyph bottle" aria-hidden="true" title="Biberon">
+                      <svg viewBox="0 0 24 24" width="18" height="18">
+                        <path
+                          fill="currentColor"
+                          d="M9 2h6v2l-1 1v2.2c1.7.6 3 2.3 3 4.3V20a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8.5c0-2 1.3-3.7 3-4.3V5L9 4V2zm2 5.1c-1.1.4-2 1.5-2 2.9V20h6v-9.9c0-1.4-.9-2.5-2-2.9V7h-2v.1z"
+                        />
+                      </svg>
+                    </span>
+                  ) : (
+                    <span
+                      className={`glyph diaper ${e.kind}`}
+                      aria-hidden="true"
+                      title={e.kind === "pee" ? "Pee" : "Poop"}
+                    />
+                  )}
+                  <span className="row-text">
                     {e.type === "feed"
                       ? `${e.ml} ml`
                       : e.kind === "pee"
                         ? "Pee"
                         : "Poop"}
-                  </div>
-                </div>
-                <div className="meta">{formatEntryTime(e.at)}</div>
+                  </span>
+                </span>
+                <span className="meta">{formatClock(e.at)}</span>
               </button>
             </li>
           ))}

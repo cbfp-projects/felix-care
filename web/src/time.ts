@@ -30,6 +30,14 @@ export function formatEntryTime(iso: string): string {
   });
 }
 
+/** Clock only — day already shown in the day nav */
+export function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function dayKey(isoOrDate: string | Date): string {
   const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
   const pad = (n: number) => String(n).padStart(2, "0");
