@@ -71,3 +71,24 @@ export function formatDayHeading(key: string, today = dayKey(new Date())): strin
 export function isoToDatetimeLocal(iso: string): string {
   return toDatetimeLocalValue(new Date(iso));
 }
+
+/** HH:MM for `<input type="time">` */
+export function toTimeValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function timePartFromDatetimeLocal(value: string): string {
+  const m = value.match(/T(\d{2}:\d{2})/);
+  return m ? m[1]! : "12:00";
+}
+
+/** Keep the calendar day; replace hours:minutes */
+export function withTimePart(datetimeLocal: string, timeHHMM: string): string {
+  const day = datetimeLocal.slice(0, 10);
+  return `${day}T${timeHHMM}`;
+}
+
+export function dayAndTimeToDatetimeLocal(day: string, timeHHMM: string): string {
+  return `${day}T${timeHHMM}`;
+}

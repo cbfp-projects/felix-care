@@ -555,6 +555,7 @@
 }
 
 .field input[type="datetime-local"],
+.field input[type="time"],
 .field input[type="number"] {
   width: 100%;
   border: 1px solid var(--line);
@@ -562,6 +563,60 @@
   color: var(--fg);
   border-radius: 12px;
   padding: 12px;
+}
+
+.field input[type="time"] {
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  min-height: 52px;
+}
+
+.volume-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.volume-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--bottle);
+  line-height: 1;
+}
+
+.volume-unit {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.volume-slider {
+  width: 100%;
+  margin: 8px 0 0;
+  accent-color: var(--bottle);
+  height: 28px;
+}
+
+.volume-ticks {
+  position: relative;
+  height: 1.1rem;
+  margin: 2px 4px 0;
+}
+
+.volume-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 0.68rem;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.volume-tick.end {
+  color: color-mix(in srgb, var(--muted) 75%, transparent);
 }
 
 .chips {

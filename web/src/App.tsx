@@ -9,13 +9,16 @@ import {
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
 import type { CareLog, DiaperKind, LogEntry } from "./types";
 import {
+  dayAndTimeToDatetimeLocal,
   dayKey,
   formatClock,
   formatDayHeading,
   fromDatetimeLocalValue,
   isoToDatetimeLocal,
   shiftDayKey,
-  toDatetimeLocalValue,
+  timePartFromDatetimeLocal,
+  toTimeValue,
+  withTimePart,
 } from "./time";
 import "./App.css";
 
@@ -23,17 +26,11 @@ type Sheet = "diaper" | "feed" | null;
 
 type DayTotals = { ml: number; feeds: number; diapers: number };
 
-const VOLUME_CHIPS = [35, 50, 75, 90, 110];
+const VOLUME_MIN = 0;
+const VOLUME_MAX = 150;
+const VOLUME_TICKS = [30, 60, 90, 120] as const;
 const PASSWORD_KEY = "felix-care-household-secret";
 const TREND_DAYS = 7;
-
-function defaultNowLocal(): string {
-  return toDatetimeLocalValue(new Date());
-}
-
-function defaultFeedStartLocal(): string {
-  return toDatetimeLocalValue(new Date(Date.now() - 30 * 60 * 1000));
-}
 
 function emptyTotals(): DayTotals {
   return { ml: 0, feeds: 0, diapers: 0 };
@@ -473,9 +470,16 @@ export default function App() {
   const [viewDay, setViewDay] = useState(() => dayKey(new Date()));
 
   const [diaperKind, setDiaperKind] = useState<DiaperKind>("pee");
-  const [diaperAt, setDiaperAt] = useState(defaultNowLocal);
+  const [diaperAt, setDiaperAt] = useState(() =>
+    dayAndTimeToDatetimeLocal(dayKey(new Date()), toTimeValue(new Date())),
+  );
   const [feedMl, setFeedMl] = useState(90);
-  const [feedAt, setFeedAt] = useState(defaultFeedStartLocal);
+  const [feedAt, setFeedAt] = useState(() =>
+    dayAndTimeToDatetimeLocal(
+      dayKey(new Date()),
+      toTimeValue(new Date(Date.now() - 30 * 60 * 1000)),
+    ),
+  );
   const [password, setPassword] = useState(
     () => localStorage.getItem(PASSWORD_KEY) ?? "",
   );
@@ -545,7 +549,9 @@ export default function App() {
   function openDiaper() {
     setEditingId(null);
     setDiaperKind("pee");
-    setDiaperAt(defaultNowLocal());
+    setDiaperAt(
+      dayAndTimeToDatetimeLocal(viewDay, toTimeValue(new Date())),
+    );
     setSheet("diaper");
     setStatus(null);
   }
@@ -553,7 +559,12 @@ export default function App() {
   function openFeed() {
     setEditingId(null);
     setFeedMl(90);
-    setFeedAt(defaultFeedStartLocal());
+    setFeedAt(
+      dayAndTimeToDatetimeLocal(
+        viewDay,
+        toTimeValue(new Date(Date.now() - 30 * 60 * 1000)),
+      ),
+    );
     setSheet("feed");
     setStatus(null);
   }
@@ -750,9 +761,11 @@ export default function App() {
               <label htmlFor="diaper-at">Time</label>
               <input
                 id="diaper-at"
-                type="datetime-local"
-                value={diaperAt}
-                onChange={(ev) => setDiaperAt(ev.target.value)}
+                type="time"
+                value={timePartFromDatetimeLocal(diaperAt)}
+                onChange={(ev) =>
+                  setDiaperAt(withTimePart(diaperAt, ev.target.value))
+                }
               />
             </div>
             {githubSave && (
@@ -804,35 +817,60 @@ export default function App() {
           <div className="sheet">
             <h2>{editingId ? "Edit biberon" : "Biberon"}</h2>
             <div className="field">
-              <label htmlFor="feed-ml">Volume (ml)</label>
+              <div className="volume-header">
+                <label htmlFor="feed-ml">Volume</label>
+                <span className="volume-value" aria-live="polite">
+                  {feedMl}
+                  <span className="volume-unit"> ml</span>
+                </span>
+              </div>
               <input
                 id="feed-ml"
-                type="number"
-                min={1}
+                className="volume-slider"
+                type="range"
+                min={VOLUME_MIN}
+                max={VOLUME_MAX}
                 step={5}
                 value={feedMl}
                 onChange={(ev) => setFeedMl(Number(ev.target.value))}
+                list="feed-ml-ticks"
+                aria-valuemin={VOLUME_MIN}
+                aria-valuemax={VOLUME_MAX}
+                aria-valuenow={feedMl}
+                aria-valuetext={`${feedMl} milliliters`}
               />
-              <div className="chips">
-                {VOLUME_CHIPS.map((v) => (
-                  <button
+              <datalist id="feed-ml-ticks">
+                {VOLUME_TICKS.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+              <div className="volume-ticks" aria-hidden="true">
+                <span className="volume-tick end" style={{ left: "0%" }}>
+                  0
+                </span>
+                {VOLUME_TICKS.map((v) => (
+                  <span
                     key={v}
-                    type="button"
-                    className={`chip ${feedMl === v ? "active" : ""}`}
-                    onClick={() => setFeedMl(v)}
+                    className="volume-tick"
+                    style={{ left: `${(v / VOLUME_MAX) * 100}%` }}
                   >
                     {v}
-                  </button>
+                  </span>
                 ))}
+                <span className="volume-tick end" style={{ left: "100%" }}>
+                  150
+                </span>
               </div>
             </div>
             <div className="field">
-              <label htmlFor="feed-at">Start time</label>
+              <label htmlFor="feed-at">Time</label>
               <input
                 id="feed-at"
-                type="datetime-local"
-                value={feedAt}
-                onChange={(ev) => setFeedAt(ev.target.value)}
+                type="time"
+                value={timePartFromDatetimeLocal(feedAt)}
+                onChange={(ev) =>
+                  setFeedAt(withTimePart(feedAt, ev.target.value))
+                }
               />
             </div>
             {githubSave && (
