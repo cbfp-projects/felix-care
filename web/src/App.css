@@ -179,7 +179,7 @@
 
 .timeline {
   position: relative;
-  height: 96px;
+  height: 148px;
   margin: 0 8px;
 }
 
@@ -187,7 +187,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 52px;
+  top: 78px;
   height: 2px;
   background: var(--line);
   border-radius: 1px;
@@ -195,7 +195,7 @@
 
 .timeline-tick {
   position: absolute;
-  top: 44px;
+  top: 70px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -220,43 +220,110 @@
 
 .timeline-now {
   position: absolute;
-  top: 22px;
-  bottom: 18px;
+  top: 18px;
+  bottom: 22px;
   width: 2px;
   transform: translateX(-50%);
   background: color-mix(in srgb, var(--accent) 70%, transparent);
   border-radius: 1px;
   pointer-events: none;
   z-index: 1;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
-/* Exact clock position on the axis */
-.timeline-anchor {
+/* True-time bloom: stem on clock, petals fan for clusters */
+.timeline-bloom {
   position: absolute;
-  top: 49px;
-  width: 6px;
-  height: 6px;
+  top: 79px;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.bloom-stem {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 28px;
+  transform: translate(-50%, -100%);
+  background: color-mix(in srgb, var(--fg) 22%, var(--line));
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.timeline-bloom.side-below .bloom-stem {
+  transform: translate(-50%, 0);
+}
+
+.timeline-bloom.tone-feed .bloom-stem {
+  background: color-mix(in srgb, var(--bottle) 55%, var(--line));
+}
+
+.timeline-bloom.tone-pee .bloom-stem {
+  background: color-mix(in srgb, #c9b458 65%, var(--line));
+}
+
+.timeline-bloom.tone-poop .bloom-stem {
+  background: color-mix(in srgb, #8a5a3a 65%, var(--line));
+}
+
+.timeline-bloom.tone-mixed .bloom-stem {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bottle) 70%, transparent),
+    color-mix(in srgb, #c9b458 70%, transparent)
+  );
+}
+
+.bloom-pearl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  transform: translateX(-50%);
-  background: color-mix(in srgb, var(--fg) 28%, var(--line));
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--fg) 35%, var(--card));
+  box-shadow: 0 0 0 2px var(--card);
   pointer-events: none;
   z-index: 1;
 }
 
-/* Bridge from relaxed icon to true-time anchor */
-.timeline-link {
-  position: absolute;
-  top: 51px;
-  height: 2px;
-  background: color-mix(in srgb, var(--fg) 16%, transparent);
-  pointer-events: none;
-  z-index: 1;
+.timeline-bloom.tone-feed .bloom-pearl {
+  background: var(--bottle);
 }
 
-.timeline-mark {
+.timeline-bloom.tone-pee .bloom-pearl {
+  background: #c9b458;
+}
+
+.timeline-bloom.tone-poop .bloom-pearl {
+  background: #8a5a3a;
+}
+
+.timeline-bloom.tone-mixed .bloom-pearl {
+  background: conic-gradient(var(--bottle), #c9b458, #8a5a3a, var(--bottle));
+}
+
+.bloom-time {
   position: absolute;
-  top: 36px;
+  left: 0;
+  top: 10px;
   transform: translateX(-50%);
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+  letter-spacing: -0.01em;
+}
+
+.bloom-petal {
+  position: absolute;
+  left: 0;
+  top: 0;
   border: none;
   background: transparent;
   color: inherit;
@@ -265,8 +332,16 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  min-width: 36px;
+  min-width: 32px;
+  transform: translate(-50%, -50%) rotate(var(--angle)) translateY(calc(-1 * var(--r)))
+    rotate(calc(-1 * var(--angle)));
   z-index: 2;
+  transition: transform 180ms ease;
+}
+
+.bloom-petal:active {
+  transform: translate(-50%, -50%) rotate(var(--angle))
+    translateY(calc(-1 * var(--r))) rotate(calc(-1 * var(--angle))) scale(0.94);
 }
 
 .timeline-caption {
@@ -277,9 +352,8 @@
   min-height: 0.68rem;
 }
 
-.timeline-mark.diaper .timeline-caption {
-  min-height: 0;
-  font-size: 0;
+.bloom-petal.diaper .timeline-caption {
+  display: none;
 }
 
 .timeline-icon {
@@ -290,11 +364,42 @@
   height: 28px;
   border-radius: 50%;
   background: var(--card);
-  box-shadow: 0 0 0 2px var(--card);
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 1px 4px color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
-.timeline-mark.feed .timeline-icon {
+.bloom-petal.feed .timeline-icon {
   color: var(--bottle);
+}
+
+.bloom-petal.newest .timeline-icon {
+  animation: newest-pulse 1.4s ease-out 1;
+}
+
+@keyframes newest-pulse {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--card),
+      0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  40% {
+    box-shadow:
+      0 0 0 2px var(--card),
+      0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px var(--card),
+      0 1px 4px color-mix(in srgb, var(--fg) 10%, transparent);
+  }
+}
+
+.timeline-icon.more-chip {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 80%, var(--card));
 }
 
 .glyph {
@@ -312,6 +417,67 @@
 
 .glyph.diaper.poop {
   background: #8a5a3a;
+}
+
+.bloom-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bloom-list-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 1fr 18px;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: inherit;
+  border-radius: 14px;
+  padding: 12px 12px;
+  text-align: left;
+}
+
+.bloom-list-item:active {
+  transform: scale(0.99);
+}
+
+.bloom-list-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--card);
+}
+
+.bloom-list-item.feed .bloom-list-icon {
+  color: var(--bottle);
+}
+
+.bloom-list-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bloom-list-main strong {
+  font-size: 1rem;
+}
+
+.bloom-list-chevron {
+  color: var(--muted);
+  font-size: 1.2rem;
+}
+
+.bloom-sheet .sheet-actions {
+  grid-template-columns: 1fr;
 }
 
 .delete-link {

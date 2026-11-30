@@ -1,10 +1,10 @@
 import {
-  Fragment,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
 import type { CareLog, DiaperKind, LogEntry } from "./types";
@@ -83,66 +83,109 @@ function BottleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-type LaidOutMark = {
-  entry: LogEntry;
-  /** Display position (%), may be nudged for clarity */
-  left: number;
-  /** Strict clock position (%) */
-  trueLeft: number;
+/** Minutes: events closer than this merge into one bloom */
+const CLUSTER_GAP_MIN = 25;
+/** Petals shown in the fan before a +N overflow */
+const MAX_FAN_PETALS = 4;
+const TIMELINE_WIDTH_PX = 920;
+
+type BloomCluster = {
+  id: string;
+  entries: LogEntry[];
+  /** Stem at median clock time of the cluster */
+  stemPct: number;
+  stemMinutes: number;
 };
 
+function entryLabel(e: LogEntry): string {
+  if (e.type === "feed") return `${e.ml} ml`;
+  return e.kind === "pee" ? "Pee" : "Poop";
+}
+
+function entryTone(e: LogEntry): "feed" | "pee" | "poop" {
+  if (e.type === "feed") return "feed";
+  return e.kind;
+}
+
+function clusterTone(entries: LogEntry[]): "feed" | "pee" | "poop" | "mixed" {
+  const tones = new Set(entries.map(entryTone));
+  if (tones.size !== 1) return "mixed";
+  return [...tones][0]!;
+}
+
+function medianMinutes(entries: LogEntry[]): number {
+  const mins = entries.map((e) => minutesOfDay(e.at)).sort((a, b) => a - b);
+  const mid = Math.floor(mins.length / 2);
+  if (mins.length % 2 === 1) return mins[mid]!;
+  return (mins[mid - 1]! + mins[mid]!) / 2;
+}
+
+/** Compact clock for bloom chips: 2:40p */
+function formatBloomClockFromMinutes(minutes: number): string {
+  const total = Math.round(minutes) % DAY_MINUTES;
+  let h = Math.floor(total / 60);
+  const m = total % 60;
+  const ap = h >= 12 ? "p" : "a";
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${h}:${String(m).padStart(2, "0")}${ap}`;
+}
+
 /**
- * Keep chronological order and rough time, but push neighbors apart
- * so icons stay readable when several happen close together.
+ * True-time blooms: stem sits on the real clock; close events fan as petals.
  */
-function layoutMarks(sorted: LogEntry[]): { widthPx: number; marks: LaidOutMark[] } {
-  const n = sorted.length;
-  const widthPx = Math.max(720, n * 52 + 120);
-  if (n === 0) return { widthPx, marks: [] };
-
-  const minGap = 46; // px between icon centers
-  const trueX = sorted.map((e) => (minutesOfDay(e.at) / DAY_MINUTES) * widthPx);
-  const x = [...trueX];
-
-  for (let iter = 0; iter < 48; iter += 1) {
-    for (let i = 1; i < n; i += 1) {
-      const gap = x[i] - x[i - 1];
-      if (gap >= minGap) continue;
-      const mid = (x[i] + x[i - 1]) / 2;
-      x[i - 1] = mid - minGap / 2;
-      x[i] = mid + minGap / 2;
+function buildBlooms(sorted: LogEntry[]): BloomCluster[] {
+  if (sorted.length === 0) return [];
+  const groups: LogEntry[][] = [];
+  for (const e of sorted) {
+    const last = groups[groups.length - 1];
+    if (!last) {
+      groups.push([e]);
+      continue;
     }
-    // Soft pull back toward real timestamps so sparse events stay honest
-    for (let i = 0; i < n; i += 1) {
-      x[i] += (trueX[i] - x[i]) * 0.12;
-    }
-    for (let i = 1; i < n; i += 1) {
-      if (x[i] < x[i - 1] + minGap) x[i] = x[i - 1] + minGap;
-    }
-    const pad = 28;
-    if (x[0] < pad) {
-      const shift = pad - x[0];
-      for (let i = 0; i < n; i += 1) x[i] += shift;
-    }
-    if (x[n - 1] > widthPx - pad) {
-      const shift = x[n - 1] - (widthPx - pad);
-      for (let i = 0; i < n; i += 1) x[i] -= shift;
-    }
-    if (x[0] < pad) {
-      // Cluster longer than the day track — pack from the left
-      x[0] = pad;
-      for (let i = 1; i < n; i += 1) x[i] = x[i - 1] + minGap;
+    const prev = last[last.length - 1]!;
+    if (minutesOfDay(e.at) - minutesOfDay(prev.at) <= CLUSTER_GAP_MIN) {
+      last.push(e);
+    } else {
+      groups.push([e]);
     }
   }
+  return groups.map((entries, i) => {
+    const stemMinutes = medianMinutes(entries);
+    return {
+      id: `bloom-${i}-${entries[0]!.id}`,
+      entries,
+      stemMinutes,
+      stemPct: pctOfDay(stemMinutes),
+    };
+  });
+}
 
-  return {
-    widthPx,
-    marks: sorted.map((entry, i) => ({
-      entry,
-      left: (x[i] / widthPx) * 100,
-      trueLeft: (trueX[i] / widthPx) * 100,
-    })),
-  };
+/** Fan angles (deg from vertical-up), upright icons via counter-rotate in CSS */
+function fanAngles(count: number): number[] {
+  if (count <= 0) return [];
+  if (count === 1) return [0];
+  if (count === 2) return [-28, 28];
+  if (count === 3) return [-36, 0, 36];
+  return [-48, -16, 16, 48].slice(0, count);
+}
+
+function MarkIcon({ entry }: { entry: LogEntry }) {
+  if (entry.type === "feed") {
+    return (
+      <>
+        <span className="timeline-caption">{entry.ml}</span>
+        <span className="timeline-icon" aria-hidden="true">
+          <BottleIcon size={16} />
+        </span>
+      </>
+    );
+  }
+  return (
+    <span className="timeline-icon" aria-hidden="true">
+      <span className={`glyph diaper ${entry.kind}`} />
+    </span>
+  );
 }
 
 function DayTimeline({
@@ -155,100 +198,198 @@ function DayTimeline({
   onSelect: (entry: LogEntry) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [openBloomId, setOpenBloomId] = useState<string | null>(null);
 
   const chronological = useMemo(
     () => [...entries].sort((a, b) => a.at.localeCompare(b.at)),
     [entries],
   );
-  const { widthPx, marks } = useMemo(
-    () => layoutMarks(chronological),
-    [chronological],
-  );
+  const blooms = useMemo(() => buildBlooms(chronological), [chronological]);
+  const newestId =
+    chronological.length > 0
+      ? chronological[chronological.length - 1]!.id
+      : null;
   const nowPct = isToday ? pctOfDay(minutesOfDay(new Date())) : null;
+  const openBloom = blooms.find((b) => b.id === openBloomId) ?? null;
+
+  useEffect(() => {
+    setOpenBloomId(null);
+  }, [chronological]);
 
   useEffect(() => {
     const node = scrollRef.current;
     if (!node || !isToday) return;
     const pct = pctOfDay(minutesOfDay(new Date())) / 100;
-    node.scrollLeft = Math.max(0, pct * node.scrollWidth - node.clientWidth * 0.55);
-  }, [isToday, chronological.length, widthPx]);
+    node.scrollLeft = Math.max(
+      0,
+      pct * node.scrollWidth - node.clientWidth * 0.55,
+    );
+  }, [isToday, chronological.length]);
+
+  function pickFromBloom(entry: LogEntry) {
+    setOpenBloomId(null);
+    onSelect(entry);
+  }
 
   return (
-    <div className="timeline-scroll" ref={scrollRef}>
-      <div
-        className="timeline"
-        role="list"
-        aria-label="Day timeline"
-        style={{ width: widthPx, minWidth: widthPx }}
-      >
-        <div className="timeline-axis" aria-hidden="true" />
-        {HOUR_TICKS.map((h) => (
+    <>
+      <div className="timeline-scroll" ref={scrollRef}>
+        <div
+          className="timeline"
+          role="list"
+          aria-label="Day timeline"
+          style={{ width: TIMELINE_WIDTH_PX, minWidth: TIMELINE_WIDTH_PX }}
+        >
+          <div className="timeline-axis" aria-hidden="true" />
+          {HOUR_TICKS.map((h) => (
+            <div
+              key={h}
+              className="timeline-tick"
+              style={{ left: `${pctOfDay(h * 60)}%` }}
+              aria-hidden="true"
+            >
+              <span className="timeline-tick-line" />
+              <span className="timeline-tick-label">{formatHourTick(h)}</span>
+            </div>
+          ))}
+          {nowPct != null && (
+            <div
+              className="timeline-now"
+              style={{ left: `${nowPct}%` }}
+              aria-hidden="true"
+              title="Now"
+            />
+          )}
+          {blooms.map((bloom) => {
+            const { entries: group, stemPct, id } = bloom;
+            const solo = group.length === 1;
+            const tone = clusterTone(group);
+            const visible = group.slice(0, MAX_FAN_PETALS);
+            const overflow = group.length - visible.length;
+            const angles = fanAngles(visible.length);
+            const radius = solo ? 34 : 40 + Math.min(group.length, 4) * 2;
+            const soloSide =
+              solo && group[0]!.type === "diaper" ? "below" : "above";
+            const hasNewest = group.some((e) => e.id === newestId);
+
+            return (
+              <div
+                key={id}
+                className={`timeline-bloom tone-${tone} side-${soloSide} ${
+                  hasNewest ? "has-newest" : ""
+                } ${solo ? "solo" : "cluster"}`}
+                style={{ left: `${stemPct}%` }}
+                role="listitem"
+              >
+                <span className="bloom-stem" aria-hidden="true" />
+                <span className="bloom-pearl" aria-hidden="true" />
+                {!solo && (
+                  <span className="bloom-time" aria-hidden="true">
+                    {formatBloomClockFromMinutes(bloom.stemMinutes)}
+                  </span>
+                )}
+                {visible.map((e, i) => {
+                  const angle = solo && soloSide === "below" ? 180 : angles[i]!;
+                  const isNewest = e.id === newestId;
+                  return (
+                    <button
+                      key={e.id}
+                      type="button"
+                      className={`bloom-petal ${
+                        e.type === "feed" ? "feed" : `diaper ${e.kind}`
+                      } ${isNewest ? "newest" : ""}`}
+                      style={
+                        {
+                          "--angle": `${angle}deg`,
+                          "--r": `${radius}px`,
+                        } as CSSProperties
+                      }
+                      title={`${entryLabel(e)} · ${formatClock(e.at)}`}
+                      onClick={() => {
+                        if (solo) onSelect(e);
+                        else setOpenBloomId(id);
+                      }}
+                    >
+                      <MarkIcon entry={e} />
+                    </button>
+                  );
+                })}
+                {overflow > 0 && (
+                  <button
+                    type="button"
+                    className="bloom-petal bloom-more"
+                    style={
+                      {
+                        "--angle": "0deg",
+                        "--r": `${radius + 18}px`,
+                      } as CSSProperties
+                    }
+                    title={`${overflow} more — tap to open`}
+                    onClick={() => setOpenBloomId(id)}
+                  >
+                    <span className="timeline-icon more-chip">+{overflow}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {openBloom && (
+        <div
+          className="overlay bloom-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cluster events"
+          onClick={() => setOpenBloomId(null)}
+        >
           <div
-            key={h}
-            className="timeline-tick"
-            style={{ left: `${pctOfDay(h * 60)}%` }}
-            aria-hidden="true"
+            className="sheet bloom-sheet"
+            onClick={(ev) => ev.stopPropagation()}
           >
-            <span className="timeline-tick-line" />
-            <span className="timeline-tick-label">{formatHourTick(h)}</span>
-          </div>
-        ))}
-        {nowPct != null && (
-          <div
-            className="timeline-now"
-            style={{ left: `${nowPct}%` }}
-            aria-hidden="true"
-            title="Now"
-          />
-        )}
-        {marks.map(({ entry: e, left, trueLeft }) => {
-          const nudged = Math.abs(left - trueLeft) > 1.1;
-          const label =
-            e.type === "feed"
-              ? `${e.ml} ml`
-              : e.kind === "pee"
-                ? "Pee"
-                : "Poop";
-          const linkLeft = Math.min(left, trueLeft);
-          const linkWidth = Math.abs(left - trueLeft);
-          return (
-            <Fragment key={e.id}>
-              <span
-                className="timeline-anchor"
-                style={{ left: `${trueLeft}%` }}
-                aria-hidden="true"
-              />
-              {nudged && (
-                <span
-                  className="timeline-link"
-                  style={{ left: `${linkLeft}%`, width: `${linkWidth}%` }}
-                  aria-hidden="true"
-                />
-              )}
+            <h2>Around {formatBloomClockFromMinutes(openBloom.stemMinutes)}</h2>
+            <ul className="bloom-list">
+              {openBloom.entries.map((e) => (
+                <li key={e.id}>
+                  <button
+                    type="button"
+                    className={`bloom-list-item ${
+                      e.type === "feed" ? "feed" : `diaper ${e.kind}`
+                    }`}
+                    onClick={() => pickFromBloom(e)}
+                  >
+                    <span className="bloom-list-icon" aria-hidden="true">
+                      {e.type === "feed" ? (
+                        <BottleIcon size={18} />
+                      ) : (
+                        <span className={`glyph diaper ${e.kind}`} />
+                      )}
+                    </span>
+                    <span className="bloom-list-main">
+                      <strong>{entryLabel(e)}</strong>
+                      <span className="sub">{formatClock(e.at)}</span>
+                    </span>
+                    <span className="bloom-list-chevron" aria-hidden="true">
+                      ›
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="sheet-actions">
               <button
                 type="button"
-                role="listitem"
-                className={`timeline-mark ${e.type === "feed" ? "feed" : `diaper ${e.kind}`}`}
-                style={{ left: `${left}%` }}
-                title={`${label} · ${formatClock(e.at)}`}
-                onClick={() => onSelect(e)}
+                className="cancel"
+                onClick={() => setOpenBloomId(null)}
               >
-                <span className="timeline-caption">
-                  {e.type === "feed" ? `${e.ml}` : ""}
-                </span>
-                <span className="timeline-icon" aria-hidden="true">
-                  {e.type === "feed" ? (
-                    <BottleIcon size={16} />
-                  ) : (
-                    <span className={`glyph diaper ${e.kind}`} />
-                  )}
-                </span>
+                Close
               </button>
-            </Fragment>
-          );
-        })}
-      </div>
-    </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
