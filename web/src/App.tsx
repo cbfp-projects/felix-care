@@ -155,30 +155,22 @@ export default function App() {
     <div className="app">
       <header className="header">
         <h1>Félix Care</h1>
-        <div className="sub">
-          Home {log?.homecoming ?? "…"} ·{" "}
+        <span className="sub">
           {githubSave ? "household sync" : "this device only"}
-        </div>
+        </span>
       </header>
 
       <div className="actions">
         <button type="button" className="big diaper" onClick={openDiaper}>
           <strong>Diaper</strong>
-          <span>pee / poop · time now</span>
         </button>
         <button type="button" className="big bottle" onClick={openFeed}>
           <strong>Biberon</strong>
-          <span>ml · start −30 min</span>
         </button>
       </div>
 
       {error && <div className="banner error">{error}</div>}
       {status && <div className="banner ok">{status}</div>}
-      {!githubSave && (
-        <div className="banner info">
-          Local mode — saves stay on this phone until GitHub sync is configured.
-        </div>
-      )}
 
       <section className="panel">
         <h2>Today</h2>
