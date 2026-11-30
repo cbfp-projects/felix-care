@@ -155,35 +155,53 @@ function formatBloomClockFromMinutes(minutes: number): string {
   return `${h}:${String(m).padStart(2, "0")}${ap}`;
 }
 
-function fanRadius(count: number, solo: boolean): number {
-  if (solo) return 30;
-  return 34 + Math.min(count, 4) * 2;
-}
-
-/** Fan angles (deg from vertical-up), upright icons via counter-rotate in CSS */
+/** Max fan angles (deg from vertical-up) before time-span tightening */
 function fanAngles(count: number): number[] {
   if (count <= 0) return [];
   if (count === 1) return [0];
-  if (count === 2) return [-26, 26];
-  if (count === 3) return [-34, 0, 34];
-  return [-44, -14, 14, 44].slice(0, count);
+  if (count === 2) return [-22, 22];
+  if (count === 3) return [-30, 0, 30];
+  return [-40, -12, 12, 40].slice(0, count);
 }
 
-function maxFanAngleDeg(count: number): number {
-  const angles = fanAngles(Math.min(count, MAX_FAN_PETALS));
-  return angles.reduce((m, a) => Math.max(m, Math.abs(a)), 0);
+function clusterTimeSpanMin(entries: LogEntry[]): number {
+  if (entries.length <= 1) return 0;
+  const mins = entries.map((e) => minutesOfDay(e.at));
+  return Math.max(...mins) - Math.min(...mins);
+}
+
+/** 0.22 = almost stacked on the stem; 1 = full fan (events ~40+ min apart) */
+function fanOpenness(spanMin: number): number {
+  return 0.22 + 0.78 * Math.min(1, spanMin / 40);
+}
+
+function clusterFanLayout(
+  entries: LogEntry[],
+  visibleCount: number,
+  solo: boolean,
+  lane: number,
+): { angles: number[]; radius: number; stemH: number } {
+  const lift = lane * LANE_LIFT_PX;
+  if (solo || visibleCount <= 1) {
+    return { angles: [0], radius: 28 + lift, stemH: 22 + lift };
+  }
+  const open = fanOpenness(clusterTimeSpanMin(entries));
+  const angles = fanAngles(visibleCount).map((a) => a * open);
+  const baseR = 24 + Math.min(visibleCount, 4) * 2;
+  const radius = Math.round(baseR * (0.55 + 0.45 * open) + lift);
+  const stemH = Math.round(16 + 10 * open + lift);
+  return { angles, radius, stemH };
 }
 
 /** Approximate horizontal half-width of a bloom’s petals (px). */
-function bloomFootprintHalfPx(entryCount: number): number {
-  const visible = Math.min(entryCount, MAX_FAN_PETALS);
+function bloomFootprintHalfPx(entries: LogEntry[]): number {
+  const visible = Math.min(entries.length, MAX_FAN_PETALS);
   const solo = visible <= 1;
-  const radius = fanRadius(visible, solo);
+  const { angles, radius } = clusterFanLayout(entries, visible, solo, 0);
   const iconHalf = 19;
   if (solo) return iconHalf;
-  const spread =
-    Math.sin((maxFanAngleDeg(visible) * Math.PI) / 180) * radius + iconHalf;
-  return spread;
+  const maxAngle = angles.reduce((m, a) => Math.max(m, Math.abs(a)), 0);
+  return Math.sin((maxAngle * Math.PI) / 180) * radius + iconHalf;
 }
 
 function preferredSide(entries: LogEntry[]): "above" | "below" {
@@ -235,14 +253,13 @@ function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
   const placed: BloomCluster[] = [];
   for (const b of base) {
     let lane = 0;
-    const half = bloomFootprintHalfPx(b.entries.length);
+    const half = bloomFootprintHalfPx(b.entries);
     while (lane < MAX_LANES) {
       const conflict = placed.some((p) => {
         if (p.side !== b.side || p.lane !== lane) return false;
         const gapPx =
           (Math.abs(b.stemMinutes - p.stemMinutes) / DAY_MINUTES) * width;
-        const need =
-          bloomFootprintHalfPx(p.entries.length) + half + BLOOM_GAP_PX;
+        const need = bloomFootprintHalfPx(p.entries) + half + BLOOM_GAP_PX;
         return gapPx < need;
       });
       if (!conflict) break;
@@ -368,10 +385,12 @@ function DayTimeline({
             const tone = clusterTone(group);
             const visible = group.slice(0, MAX_FAN_PETALS);
             const overflow = group.length - visible.length;
-            const angles = fanAngles(visible.length);
-            const lift = lane * LANE_LIFT_PX;
-            const radius = fanRadius(visible.length, solo) + lift;
-            const stemH = 26 + lift;
+            const { angles, radius, stemH } = clusterFanLayout(
+              group,
+              visible.length,
+              solo,
+              lane,
+            );
             const hasNewest = group.some((e) => e.id === newestId);
 
             return (
