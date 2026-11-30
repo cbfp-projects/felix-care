@@ -30,8 +30,36 @@ export function formatEntryTime(iso: string): string {
   });
 }
 
-export function todayKey(iso: string): string {
-  const d = new Date(iso);
+export function dayKey(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** @deprecated use dayKey */
+export const todayKey = dayKey;
+
+export function parseDayKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0, 0);
+}
+
+export function shiftDayKey(key: string, deltaDays: number): string {
+  const d = parseDayKey(key);
+  d.setDate(d.getDate() + deltaDays);
+  return dayKey(d);
+}
+
+export function formatDayHeading(key: string, today = dayKey(new Date())): string {
+  if (key === today) return "Today";
+  if (key === shiftDayKey(today, -1)) return "Yesterday";
+  return parseDayKey(key).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function isoToDatetimeLocal(iso: string): string {
+  return toDatetimeLocalValue(new Date(iso));
 }
