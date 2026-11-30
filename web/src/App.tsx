@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -84,7 +83,6 @@ function BottleIcon({ size = 18 }: { size?: number }) {
 const CLUSTER_GAP_MIN = 25;
 /** Petals shown in the fan before a +N overflow */
 const MAX_FAN_PETALS = 4;
-const TIMELINE_WIDTH_PX = 920;
 
 type BloomCluster = {
   id: string;
@@ -191,16 +189,13 @@ function MarkIcon({ entry }: { entry: LogEntry }) {
     const icon = feedIconPx(entry.ml);
     const bottle = Math.max(12, Math.round(icon * 0.55));
     return (
-      <>
-        <span className="timeline-caption">{entry.ml}</span>
-        <span
-          className="timeline-icon"
-          style={{ "--icon-size": `${icon}px` } as CSSProperties}
-          aria-hidden="true"
-        >
-          <BottleIcon size={bottle} />
-        </span>
-      </>
+      <span
+        className="timeline-icon"
+        style={{ "--icon-size": `${icon}px` } as CSSProperties}
+        aria-hidden="true"
+      >
+        <BottleIcon size={bottle} />
+      </span>
     );
   }
   const size = diaperSizeOf(entry);
@@ -231,7 +226,6 @@ function DayTimeline({
   isToday: boolean;
   onSelect: (entry: LogEntry) => void;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [openBloomId, setOpenBloomId] = useState<string | null>(null);
 
   const chronological = useMemo(
@@ -250,16 +244,6 @@ function DayTimeline({
     setOpenBloomId(null);
   }, [chronological]);
 
-  useEffect(() => {
-    const node = scrollRef.current;
-    if (!node || !isToday) return;
-    const pct = pctOfDay(minutesOfDay(new Date())) / 100;
-    node.scrollLeft = Math.max(
-      0,
-      pct * node.scrollWidth - node.clientWidth * 0.55,
-    );
-  }, [isToday, chronological.length]);
-
   function pickFromBloom(entry: LogEntry) {
     setOpenBloomId(null);
     onSelect(entry);
@@ -267,13 +251,8 @@ function DayTimeline({
 
   return (
     <>
-      <div className="timeline-scroll" ref={scrollRef}>
-        <div
-          className="timeline"
-          role="list"
-          aria-label="Day timeline"
-          style={{ width: TIMELINE_WIDTH_PX, minWidth: TIMELINE_WIDTH_PX }}
-        >
+      <div className="timeline-scroll">
+        <div className="timeline" role="list" aria-label="Day timeline">
           <div className="timeline-axis" aria-hidden="true" />
           {HOUR_TICKS.map((h) => (
             <div
@@ -301,7 +280,8 @@ function DayTimeline({
             const visible = group.slice(0, MAX_FAN_PETALS);
             const overflow = group.length - visible.length;
             const angles = fanAngles(visible.length);
-            const radius = solo ? 34 : 40 + Math.min(group.length, 4) * 2;
+            /* Slightly tighter fans so a full-width phone day stays legible */
+            const radius = solo ? 30 : 34 + Math.min(group.length, 4) * 2;
             const soloSide =
               solo && group[0]!.type === "diaper" ? "below" : "above";
             const hasNewest = group.some((e) => e.id === newestId);
@@ -317,11 +297,6 @@ function DayTimeline({
               >
                 <span className="bloom-stem" aria-hidden="true" />
                 <span className="bloom-pearl" aria-hidden="true" />
-                {!solo && (
-                  <span className="bloom-time" aria-hidden="true">
-                    {formatBloomClockFromMinutes(bloom.stemMinutes)}
-                  </span>
-                )}
                 {visible.map((e, i) => {
                   const angle = solo && soloSide === "below" ? 180 : angles[i]!;
                   const isNewest = e.id === newestId;

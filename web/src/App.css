@@ -170,17 +170,16 @@
 }
 
 .timeline-scroll {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  margin: 0 -14px;
-  padding: 4px 14px 2px;
-  scrollbar-width: thin;
+  overflow-x: hidden;
+  margin: 0 -6px;
+  padding: 4px 14px 2px; /* side pad so midnight/noon-edge icons aren’t clipped */
 }
 
 .timeline {
   position: relative;
+  width: 100%;
   height: 148px;
-  margin: 0 8px;
+  margin: 0;
 }
 
 .timeline-axis {
