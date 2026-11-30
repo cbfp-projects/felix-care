@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-11-30T08:41:12.656Z",
+  "updatedAt": "2026-11-30T10:41:00.323Z",
   "entries": [
+    {
+      "id": "f-mx350s6b-bctoe",
+      "type": "feed",
+      "at": "2026-11-30T02:20:00-08:00",
+      "ml": 30
+    },
     {
       "id": "f-mx30prkw-l0e98",
       "type": "feed",
