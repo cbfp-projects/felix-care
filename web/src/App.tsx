@@ -63,18 +63,26 @@ function TrendSparks({
     <div className="trends" aria-label="7-day trends">
       {(
         [
-          { id: "ml", label: "ml", max: maxMl, get: (s: (typeof series)[0]) => s.ml },
+          {
+            id: "ml",
+            label: "ml",
+            max: maxMl,
+            get: (s: (typeof series)[0]) => s.ml,
+            format: (v: number) => String(v),
+          },
           {
             id: "feeds",
             label: "feeds",
             max: maxFeeds,
             get: (s: (typeof series)[0]) => s.feeds,
+            format: (v: number) => String(v),
           },
           {
             id: "diapers",
             label: "diapers",
             max: maxDiapers,
             get: (s: (typeof series)[0]) => s.diapers,
+            format: (v: number) => String(v),
           },
         ] as const
       ).map((row) => (
@@ -83,16 +91,22 @@ function TrendSparks({
           <div className="trend-bars">
             {series.map((s) => {
               const v = row.get(s);
-              const h = Math.max(v > 0 ? 12 : 2, Math.round((v / row.max) * 36));
+              const selected = s.key === selectedKey;
+              const h = Math.max(
+                selected ? 28 : v > 0 ? 12 : 2,
+                Math.round((v / row.max) * 36),
+              );
               return (
                 <button
                   key={s.key}
                   type="button"
-                  className={`trend-bar ${s.key === selectedKey ? "active" : ""}`}
+                  className={`trend-bar ${selected ? "active" : ""}`}
                   style={{ height: h }}
                   title={`${s.label}: ${v}`}
                   onClick={() => onSelect(s.key)}
-                />
+                >
+                  {selected ? row.format(v) : null}
+                </button>
               );
             })}
           </div>
@@ -148,11 +162,6 @@ export default function App() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load, saving]);
-
-  const dayTotals = useMemo(
-    () => (log ? totalsForDay(log.entries, viewDay) : emptyTotals()),
-    [log, viewDay],
-  );
 
   const dayEntries = useMemo(() => {
     if (!log) return [];
@@ -350,21 +359,6 @@ export default function App() {
           >
             ›
           </button>
-        </div>
-
-        <div className="today-stats">
-          <div className="stat">
-            <b>{dayTotals.ml}</b>
-            <span>ml</span>
-          </div>
-          <div className="stat">
-            <b>{dayTotals.feeds}</b>
-            <span>feeds</span>
-          </div>
-          <div className="stat">
-            <b>{dayTotals.diapers}</b>
-            <span>diapers</span>
-          </div>
         </div>
       </section>
 

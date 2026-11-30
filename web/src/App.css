@@ -111,10 +111,18 @@
   border-radius: 4px 4px 2px 2px;
   padding: 0;
   background: color-mix(in srgb, var(--accent) 35%, var(--line));
+  color: var(--accent-fg);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .trend-bar.active {
   background: var(--accent);
+  min-width: 0;
 }
 
 .day-nav {
@@ -140,29 +148,6 @@
 
 .day-title {
   font-weight: 600;
-}
-
-.today-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 8px;
-}
-
-.stat {
-  text-align: center;
-  padding: 10px 6px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-}
-
-.stat b {
-  display: block;
-  font-size: 1.25rem;
-}
-
-.stat span {
-  color: var(--muted);
-  font-size: 0.78rem;
 }
 
 .list {
