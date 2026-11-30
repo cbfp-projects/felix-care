@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
 import type { CareLog, DiaperKind, LogEntry } from "./types";
 import {
@@ -44,6 +44,143 @@ function totalsForDay(entries: LogEntry[], key: string): DayTotals {
     }
   }
   return t;
+}
+
+const DAY_MINUTES = 24 * 60;
+const HOUR_TICKS = [0, 6, 12, 18, 24];
+
+function minutesOfDay(isoOrDate: string | Date): number {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
+}
+
+function pctOfDay(minutes: number): number {
+  return Math.min(100, Math.max(0, (minutes / DAY_MINUTES) * 100));
+}
+
+function formatHourTick(hour: number): string {
+  if (hour === 0 || hour === 24) return "12a";
+  if (hour === 12) return "12p";
+  if (hour < 12) return `${hour}a`;
+  return `${hour - 12}p`;
+}
+
+function BottleIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M9 2h6v2l-1 1v2.2c1.7.6 3 2.3 3 4.3V20a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8.5c0-2 1.3-3.7 3-4.3V5L9 4V2zm2 5.1c-1.1.4-2 1.5-2 2.9V20h6v-9.9c0-1.4-.9-2.5-2-2.9V7h-2v.1z"
+      />
+    </svg>
+  );
+}
+
+/** Closest events get staggered lanes so icons don’t stack. */
+function laneForEntries(sorted: LogEntry[]): number[] {
+  const lanes: number[] = [];
+  let cluster = 0;
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i === 0) {
+      lanes.push(0);
+      continue;
+    }
+    const prev = minutesOfDay(sorted[i - 1].at);
+    const cur = minutesOfDay(sorted[i].at);
+    if (cur - prev < 50) {
+      cluster = (cluster + 1) % 3;
+    } else {
+      cluster = 0;
+    }
+    lanes.push(cluster);
+  }
+  return lanes;
+}
+
+function DayTimeline({
+  entries,
+  isToday,
+  onSelect,
+}: {
+  entries: LogEntry[];
+  isToday: boolean;
+  onSelect: (entry: LogEntry) => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const chronological = useMemo(
+    () => [...entries].sort((a, b) => a.at.localeCompare(b.at)),
+    [entries],
+  );
+  const lanes = useMemo(() => laneForEntries(chronological), [chronological]);
+  const nowPct = isToday ? pctOfDay(minutesOfDay(new Date())) : null;
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node || !isToday) return;
+    const pct = pctOfDay(minutesOfDay(new Date())) / 100;
+    node.scrollLeft = Math.max(0, pct * node.scrollWidth - node.clientWidth * 0.55);
+  }, [isToday, chronological.length]);
+
+  return (
+    <div className="timeline-scroll" ref={scrollRef}>
+      <div className="timeline" role="list" aria-label="Day timeline">
+        <div className="timeline-axis" aria-hidden="true" />
+        {HOUR_TICKS.map((h) => (
+          <div
+            key={h}
+            className="timeline-tick"
+            style={{ left: `${pctOfDay(h * 60)}%` }}
+            aria-hidden="true"
+          >
+            <span className="timeline-tick-line" />
+            <span className="timeline-tick-label">{formatHourTick(h)}</span>
+          </div>
+        ))}
+        {nowPct != null && (
+          <div
+            className="timeline-now"
+            style={{ left: `${nowPct}%` }}
+            aria-hidden="true"
+            title="Now"
+          />
+        )}
+        {chronological.map((e, i) => {
+          const left = pctOfDay(minutesOfDay(e.at));
+          const lane = lanes[i] ?? 0;
+          const label =
+            e.type === "feed"
+              ? `${e.ml}`
+              : e.kind === "pee"
+                ? "pee"
+                : "poop";
+          return (
+            <button
+              key={e.id}
+              type="button"
+              role="listitem"
+              className={`timeline-mark lane-${lane} ${e.type === "feed" ? "feed" : `diaper ${e.kind}`}`}
+              style={{ left: `${left}%` }}
+              title={`${label}${e.type === "feed" ? " ml" : ""} · ${formatClock(e.at)}`}
+              onClick={() => onSelect(e)}
+            >
+              <span className="timeline-caption">
+                {e.type === "feed" ? `${e.ml}` : ""}
+              </span>
+              <span className="timeline-icon" aria-hidden="true">
+                {e.type === "feed" ? (
+                  <BottleIcon size={16} />
+                ) : (
+                  <span className={`glyph diaper ${e.kind}`} />
+                )}
+              </span>
+              <span className="timeline-time">{formatClock(e.at)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 function TrendSparks({
@@ -361,46 +498,19 @@ export default function App() {
         </div>
       </section>
 
-      <section className="panel">
+      <section className="panel timeline-panel">
         <h2>{dayTitle}</h2>
         {loading && <div className="sub">Loading…</div>}
         {!loading && dayEntries.length === 0 && (
-          <div className="sub">Nothing logged</div>
+          <div className="sub timeline-empty">Nothing logged</div>
         )}
-        <ul className="list">
-          {dayEntries.map((e) => (
-            <li key={e.id}>
-              <button type="button" className="row-btn" onClick={() => openEdit(e)}>
-                <span className="row-main">
-                  {e.type === "feed" ? (
-                    <span className="glyph bottle" aria-hidden="true" title="Biberon">
-                      <svg viewBox="0 0 24 24" width="18" height="18">
-                        <path
-                          fill="currentColor"
-                          d="M9 2h6v2l-1 1v2.2c1.7.6 3 2.3 3 4.3V20a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8.5c0-2 1.3-3.7 3-4.3V5L9 4V2zm2 5.1c-1.1.4-2 1.5-2 2.9V20h6v-9.9c0-1.4-.9-2.5-2-2.9V7h-2v.1z"
-                        />
-                      </svg>
-                    </span>
-                  ) : (
-                    <span
-                      className={`glyph diaper ${e.kind}`}
-                      aria-hidden="true"
-                      title={e.kind === "pee" ? "Pee" : "Poop"}
-                    />
-                  )}
-                  <span className="row-text">
-                    {e.type === "feed"
-                      ? `${e.ml} ml`
-                      : e.kind === "pee"
-                        ? "Pee"
-                        : "Poop"}
-                  </span>
-                </span>
-                <span className="meta">{formatClock(e.at)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {!loading && (
+          <DayTimeline
+            entries={dayEntries}
+            isToday={viewDay === today}
+            onSelect={openEdit}
+          />
+        )}
       </section>
 
       {sheet === "diaper" && (
