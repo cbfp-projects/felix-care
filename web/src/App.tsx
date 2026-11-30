@@ -7,7 +7,7 @@ import {
   type CSSProperties,
 } from "react";
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
-import type { CareLog, DiaperKind, LogEntry } from "./types";
+import type { CareLog, DiaperKind, DiaperSize, LogEntry } from "./types";
 import {
   dayAndTimeToDatetimeLocal,
   dayKey,
@@ -94,9 +94,28 @@ type BloomCluster = {
   stemMinutes: number;
 };
 
+function diaperSizeOf(e: Extract<LogEntry, { type: "diaper" }>): DiaperSize {
+  return e.size === "big" ? "big" : "small";
+}
+
 function entryLabel(e: LogEntry): string {
   if (e.type === "feed") return `${e.ml} ml`;
-  return e.kind === "pee" ? "Pee" : "Poop";
+  const kind = e.kind === "pee" ? "Pee" : "Poop";
+  return `${kind} · ${diaperSizeOf(e) === "big" ? "Big" : "Small"}`;
+}
+
+/** Non-linear icon diameter so small feeds stay tappable and large ones read bigger */
+function feedIconPx(ml: number): number {
+  const t = Math.sqrt(Math.min(VOLUME_MAX, Math.max(0, ml)) / VOLUME_MAX);
+  return Math.round(22 + t * 16); // ~22px at 0 → ~38px at 150
+}
+
+function diaperIconPx(size: DiaperSize): number {
+  return size === "big" ? 36 : 24;
+}
+
+function diaperGlyphPx(size: DiaperSize): number {
+  return size === "big" ? 18 : 12;
 }
 
 function entryTone(e: LogEntry): "feed" | "pee" | "poop" {
@@ -169,18 +188,36 @@ function fanAngles(count: number): number[] {
 
 function MarkIcon({ entry }: { entry: LogEntry }) {
   if (entry.type === "feed") {
+    const icon = feedIconPx(entry.ml);
+    const bottle = Math.max(12, Math.round(icon * 0.55));
     return (
       <>
         <span className="timeline-caption">{entry.ml}</span>
-        <span className="timeline-icon" aria-hidden="true">
-          <BottleIcon size={16} />
+        <span
+          className="timeline-icon"
+          style={{ "--icon-size": `${icon}px` } as CSSProperties}
+          aria-hidden="true"
+        >
+          <BottleIcon size={bottle} />
         </span>
       </>
     );
   }
+  const size = diaperSizeOf(entry);
+  const icon = diaperIconPx(size);
+  const glyph = diaperGlyphPx(size);
   return (
-    <span className="timeline-icon" aria-hidden="true">
-      <span className={`glyph diaper ${entry.kind}`} />
+    <span
+      className="timeline-icon"
+      style={
+        {
+          "--icon-size": `${icon}px`,
+          "--glyph-size": `${glyph}px`,
+        } as CSSProperties
+      }
+      aria-hidden="true"
+    >
+      <span className={`glyph diaper ${entry.kind} size-${size}`} />
     </span>
   );
 }
@@ -356,11 +393,28 @@ function DayTimeline({
                     }`}
                     onClick={() => pickFromBloom(e)}
                   >
-                    <span className="bloom-list-icon" aria-hidden="true">
+                    <span
+                      className="bloom-list-icon"
+                      style={
+                        e.type === "feed"
+                          ? ({
+                              "--icon-size": `${feedIconPx(e.ml)}px`,
+                            } as CSSProperties)
+                          : ({
+                              "--icon-size": `${diaperIconPx(diaperSizeOf(e))}px`,
+                              "--glyph-size": `${diaperGlyphPx(diaperSizeOf(e))}px`,
+                            } as CSSProperties)
+                      }
+                      aria-hidden="true"
+                    >
                       {e.type === "feed" ? (
-                        <BottleIcon size={18} />
+                        <BottleIcon
+                          size={Math.max(12, Math.round(feedIconPx(e.ml) * 0.55))}
+                        />
                       ) : (
-                        <span className={`glyph diaper ${e.kind}`} />
+                        <span
+                          className={`glyph diaper ${e.kind} size-${diaperSizeOf(e)}`}
+                        />
                       )}
                     </span>
                     <span className="bloom-list-main">
@@ -470,6 +524,7 @@ export default function App() {
   const [viewDay, setViewDay] = useState(() => dayKey(new Date()));
 
   const [diaperKind, setDiaperKind] = useState<DiaperKind>("pee");
+  const [diaperSize, setDiaperSize] = useState<DiaperSize>("small");
   const [diaperAt, setDiaperAt] = useState(() =>
     dayAndTimeToDatetimeLocal(dayKey(new Date()), toTimeValue(new Date())),
   );
@@ -549,6 +604,7 @@ export default function App() {
   function openDiaper() {
     setEditingId(null);
     setDiaperKind("pee");
+    setDiaperSize("small");
     setDiaperAt(
       dayAndTimeToDatetimeLocal(viewDay, toTimeValue(new Date())),
     );
@@ -578,6 +634,7 @@ export default function App() {
       setSheet("feed");
     } else {
       setDiaperKind(entry.kind);
+      setDiaperSize(diaperSizeOf(entry));
       setDiaperAt(isoToDatetimeLocal(entry.at));
       setSheet("diaper");
     }
@@ -610,6 +667,7 @@ export default function App() {
       type: "diaper",
       at,
       kind: diaperKind,
+      size: diaperSize,
     };
     const entries = editingId
       ? log.entries.map((e) => (e.id === editingId ? entry : e))
@@ -617,7 +675,9 @@ export default function App() {
     setViewDay(dayKey(at));
     await persist(
       { ...log, entries },
-      editingId ? `care: edit diaper ${diaperKind}` : `care: diaper ${diaperKind}`,
+      editingId
+        ? `care: edit diaper ${diaperKind} ${diaperSize}`
+        : `care: diaper ${diaperKind} ${diaperSize}`,
     );
   }
 
@@ -754,6 +814,25 @@ export default function App() {
                   onClick={() => setDiaperKind("poop")}
                 >
                   Poop
+                </button>
+              </div>
+            </div>
+            <div className="field">
+              <label>Size</label>
+              <div className="chips">
+                <button
+                  type="button"
+                  className={`chip ${diaperSize === "small" ? "active" : ""}`}
+                  onClick={() => setDiaperSize("small")}
+                >
+                  Small
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${diaperSize === "big" ? "active" : ""}`}
+                  onClick={() => setDiaperSize("big")}
+                >
+                  Big
                 </button>
               </div>
             </div>

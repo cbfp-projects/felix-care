@@ -1,4 +1,5 @@
 export type DiaperKind = "pee" | "poop";
+export type DiaperSize = "small" | "big";
 
 export type FeedEntry = {
   id: string;
@@ -14,6 +15,8 @@ export type DiaperEntry = {
   type: "diaper";
   at: string;
   kind: DiaperKind;
+  /** Defaults to small when missing (older entries) */
+  size?: DiaperSize;
   note?: string;
 };
 

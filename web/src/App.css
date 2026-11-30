@@ -360,8 +360,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--icon-size, 28px);
+  height: var(--icon-size, 28px);
   border-radius: 50%;
   background: var(--card);
   box-shadow:
@@ -404,8 +404,8 @@
 
 .glyph {
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: var(--glyph-size, 14px);
+  height: var(--glyph-size, 14px);
   color: var(--bottle);
 }
 
@@ -431,7 +431,7 @@
 .bloom-list-item {
   width: 100%;
   display: grid;
-  grid-template-columns: 36px 1fr 18px;
+  grid-template-columns: minmax(36px, auto) 1fr 18px;
   gap: 10px;
   align-items: center;
   border: 1px solid var(--line);
@@ -450,10 +450,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--icon-size, 32px);
+  height: var(--icon-size, 32px);
   border-radius: 50%;
   background: var(--card);
+  justify-self: center;
 }
 
 .bloom-list-item.feed .bloom-list-icon {
