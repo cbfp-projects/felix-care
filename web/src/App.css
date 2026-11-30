@@ -179,8 +179,7 @@
 
 .timeline {
   position: relative;
-  min-width: max(100%, 720px);
-  height: 118px;
+  height: 96px;
   margin: 0 8px;
 }
 
@@ -188,7 +187,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 58px;
+  top: 52px;
   height: 2px;
   background: var(--line);
   border-radius: 1px;
@@ -196,13 +195,14 @@
 
 .timeline-tick {
   position: absolute;
-  top: 50px;
+  top: 44px;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   pointer-events: none;
+  z-index: 1;
 }
 
 .timeline-tick-line {
@@ -220,19 +220,43 @@
 
 .timeline-now {
   position: absolute;
-  top: 28px;
-  bottom: 22px;
+  top: 22px;
+  bottom: 18px;
   width: 2px;
   transform: translateX(-50%);
   background: color-mix(in srgb, var(--accent) 70%, transparent);
   border-radius: 1px;
   pointer-events: none;
+  z-index: 1;
+}
+
+/* Exact clock position on the axis */
+.timeline-anchor {
+  position: absolute;
+  top: 49px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--fg) 28%, var(--line));
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Bridge from relaxed icon to true-time anchor */
+.timeline-link {
+  position: absolute;
+  top: 51px;
+  height: 2px;
+  background: color-mix(in srgb, var(--fg) 16%, transparent);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .timeline-mark {
   position: absolute;
-  top: 58px;
-  transform: translate(-50%, -50%);
+  top: 36px;
+  transform: translateX(-50%);
   border: none;
   background: transparent;
   color: inherit;
@@ -245,14 +269,6 @@
   z-index: 2;
 }
 
-.timeline-mark.lane-1 {
-  top: 38px;
-}
-
-.timeline-mark.lane-2 {
-  top: 78px;
-}
-
 .timeline-caption {
   font-size: 0.68rem;
   font-weight: 700;
@@ -262,7 +278,8 @@
 }
 
 .timeline-mark.diaper .timeline-caption {
-  color: transparent;
+  min-height: 0;
+  font-size: 0;
 }
 
 .timeline-icon {
@@ -278,13 +295,6 @@
 
 .timeline-mark.feed .timeline-icon {
   color: var(--bottle);
-}
-
-.timeline-time {
-  font-size: 0.62rem;
-  color: var(--muted);
-  line-height: 1;
-  white-space: nowrap;
 }
 
 .glyph {

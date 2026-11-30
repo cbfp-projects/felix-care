@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
 import type { CareLog, DiaperKind, LogEntry } from "./types";
 import {
@@ -76,25 +83,66 @@ function BottleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-/** Closest events get staggered lanes so icons don’t stack. */
-function laneForEntries(sorted: LogEntry[]): number[] {
-  const lanes: number[] = [];
-  let cluster = 0;
-  for (let i = 0; i < sorted.length; i += 1) {
-    if (i === 0) {
-      lanes.push(0);
-      continue;
+type LaidOutMark = {
+  entry: LogEntry;
+  /** Display position (%), may be nudged for clarity */
+  left: number;
+  /** Strict clock position (%) */
+  trueLeft: number;
+};
+
+/**
+ * Keep chronological order and rough time, but push neighbors apart
+ * so icons stay readable when several happen close together.
+ */
+function layoutMarks(sorted: LogEntry[]): { widthPx: number; marks: LaidOutMark[] } {
+  const n = sorted.length;
+  const widthPx = Math.max(720, n * 52 + 120);
+  if (n === 0) return { widthPx, marks: [] };
+
+  const minGap = 46; // px between icon centers
+  const trueX = sorted.map((e) => (minutesOfDay(e.at) / DAY_MINUTES) * widthPx);
+  const x = [...trueX];
+
+  for (let iter = 0; iter < 48; iter += 1) {
+    for (let i = 1; i < n; i += 1) {
+      const gap = x[i] - x[i - 1];
+      if (gap >= minGap) continue;
+      const mid = (x[i] + x[i - 1]) / 2;
+      x[i - 1] = mid - minGap / 2;
+      x[i] = mid + minGap / 2;
     }
-    const prev = minutesOfDay(sorted[i - 1].at);
-    const cur = minutesOfDay(sorted[i].at);
-    if (cur - prev < 50) {
-      cluster = (cluster + 1) % 3;
-    } else {
-      cluster = 0;
+    // Soft pull back toward real timestamps so sparse events stay honest
+    for (let i = 0; i < n; i += 1) {
+      x[i] += (trueX[i] - x[i]) * 0.12;
     }
-    lanes.push(cluster);
+    for (let i = 1; i < n; i += 1) {
+      if (x[i] < x[i - 1] + minGap) x[i] = x[i - 1] + minGap;
+    }
+    const pad = 28;
+    if (x[0] < pad) {
+      const shift = pad - x[0];
+      for (let i = 0; i < n; i += 1) x[i] += shift;
+    }
+    if (x[n - 1] > widthPx - pad) {
+      const shift = x[n - 1] - (widthPx - pad);
+      for (let i = 0; i < n; i += 1) x[i] -= shift;
+    }
+    if (x[0] < pad) {
+      // Cluster longer than the day track — pack from the left
+      x[0] = pad;
+      for (let i = 1; i < n; i += 1) x[i] = x[i - 1] + minGap;
+    }
   }
-  return lanes;
+
+  return {
+    widthPx,
+    marks: sorted.map((entry, i) => ({
+      entry,
+      left: (x[i] / widthPx) * 100,
+      trueLeft: (trueX[i] / widthPx) * 100,
+    })),
+  };
 }
 
 function DayTimeline({
@@ -112,7 +160,10 @@ function DayTimeline({
     () => [...entries].sort((a, b) => a.at.localeCompare(b.at)),
     [entries],
   );
-  const lanes = useMemo(() => laneForEntries(chronological), [chronological]);
+  const { widthPx, marks } = useMemo(
+    () => layoutMarks(chronological),
+    [chronological],
+  );
   const nowPct = isToday ? pctOfDay(minutesOfDay(new Date())) : null;
 
   useEffect(() => {
@@ -120,11 +171,16 @@ function DayTimeline({
     if (!node || !isToday) return;
     const pct = pctOfDay(minutesOfDay(new Date())) / 100;
     node.scrollLeft = Math.max(0, pct * node.scrollWidth - node.clientWidth * 0.55);
-  }, [isToday, chronological.length]);
+  }, [isToday, chronological.length, widthPx]);
 
   return (
     <div className="timeline-scroll" ref={scrollRef}>
-      <div className="timeline" role="list" aria-label="Day timeline">
+      <div
+        className="timeline"
+        role="list"
+        aria-label="Day timeline"
+        style={{ width: widthPx, minWidth: widthPx }}
+      >
         <div className="timeline-axis" aria-hidden="true" />
         {HOUR_TICKS.map((h) => (
           <div
@@ -145,37 +201,50 @@ function DayTimeline({
             title="Now"
           />
         )}
-        {chronological.map((e, i) => {
-          const left = pctOfDay(minutesOfDay(e.at));
-          const lane = lanes[i] ?? 0;
+        {marks.map(({ entry: e, left, trueLeft }) => {
+          const nudged = Math.abs(left - trueLeft) > 1.1;
           const label =
             e.type === "feed"
-              ? `${e.ml}`
+              ? `${e.ml} ml`
               : e.kind === "pee"
-                ? "pee"
-                : "poop";
+                ? "Pee"
+                : "Poop";
+          const linkLeft = Math.min(left, trueLeft);
+          const linkWidth = Math.abs(left - trueLeft);
           return (
-            <button
-              key={e.id}
-              type="button"
-              role="listitem"
-              className={`timeline-mark lane-${lane} ${e.type === "feed" ? "feed" : `diaper ${e.kind}`}`}
-              style={{ left: `${left}%` }}
-              title={`${label}${e.type === "feed" ? " ml" : ""} · ${formatClock(e.at)}`}
-              onClick={() => onSelect(e)}
-            >
-              <span className="timeline-caption">
-                {e.type === "feed" ? `${e.ml}` : ""}
-              </span>
-              <span className="timeline-icon" aria-hidden="true">
-                {e.type === "feed" ? (
-                  <BottleIcon size={16} />
-                ) : (
-                  <span className={`glyph diaper ${e.kind}`} />
-                )}
-              </span>
-              <span className="timeline-time">{formatClock(e.at)}</span>
-            </button>
+            <Fragment key={e.id}>
+              <span
+                className="timeline-anchor"
+                style={{ left: `${trueLeft}%` }}
+                aria-hidden="true"
+              />
+              {nudged && (
+                <span
+                  className="timeline-link"
+                  style={{ left: `${linkLeft}%`, width: `${linkWidth}%` }}
+                  aria-hidden="true"
+                />
+              )}
+              <button
+                type="button"
+                role="listitem"
+                className={`timeline-mark ${e.type === "feed" ? "feed" : `diaper ${e.kind}`}`}
+                style={{ left: `${left}%` }}
+                title={`${label} · ${formatClock(e.at)}`}
+                onClick={() => onSelect(e)}
+              >
+                <span className="timeline-caption">
+                  {e.type === "feed" ? `${e.ml}` : ""}
+                </span>
+                <span className="timeline-icon" aria-hidden="true">
+                  {e.type === "feed" ? (
+                    <BottleIcon size={16} />
+                  ) : (
+                    <span className={`glyph diaper ${e.kind}`} />
+                  )}
+                </span>
+              </button>
+            </Fragment>
           );
         })}
       </div>
