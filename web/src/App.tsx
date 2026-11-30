@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -79,10 +80,15 @@ function BottleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
-/** Minutes: events closer than this merge into one bloom */
-const CLUSTER_GAP_MIN = 25;
+/** Minutes: events closer than this always merge into one bloom */
+const CLUSTER_GAP_MIN = 30;
 /** Petals shown in the fan before a +N overflow */
 const MAX_FAN_PETALS = 4;
+/** Extra air between bloom footprints on the full-width track */
+const BLOOM_GAP_PX = 6;
+/** Vertical step when stacking colliding blooms (px) */
+const LANE_LIFT_PX = 34;
+const MAX_LANES = 3;
 
 type BloomCluster = {
   id: string;
@@ -90,6 +96,10 @@ type BloomCluster = {
   /** Stem at median clock time of the cluster */
   stemPct: number;
   stemMinutes: number;
+  /** 0 = nearest the axis; higher = stacked farther out */
+  lane: number;
+  /** Which side of the axis this bloom occupies */
+  side: "above" | "below";
 };
 
 function diaperSizeOf(e: Extract<LogEntry, { type: "diaper" }>): DiaperSize {
@@ -145,10 +155,60 @@ function formatBloomClockFromMinutes(minutes: number): string {
   return `${h}:${String(m).padStart(2, "0")}${ap}`;
 }
 
+function fanRadius(count: number, solo: boolean): number {
+  if (solo) return 30;
+  return 34 + Math.min(count, 4) * 2;
+}
+
+/** Fan angles (deg from vertical-up), upright icons via counter-rotate in CSS */
+function fanAngles(count: number): number[] {
+  if (count <= 0) return [];
+  if (count === 1) return [0];
+  if (count === 2) return [-26, 26];
+  if (count === 3) return [-34, 0, 34];
+  return [-44, -14, 14, 44].slice(0, count);
+}
+
+function maxFanAngleDeg(count: number): number {
+  const angles = fanAngles(Math.min(count, MAX_FAN_PETALS));
+  return angles.reduce((m, a) => Math.max(m, Math.abs(a)), 0);
+}
+
+/** Approximate horizontal half-width of a bloom’s petals (px). */
+function bloomFootprintHalfPx(entryCount: number): number {
+  const visible = Math.min(entryCount, MAX_FAN_PETALS);
+  const solo = visible <= 1;
+  const radius = fanRadius(visible, solo);
+  const iconHalf = 19;
+  if (solo) return iconHalf;
+  const spread =
+    Math.sin((maxFanAngleDeg(visible) * Math.PI) / 180) * radius + iconHalf;
+  return spread;
+}
+
+function preferredSide(entries: LogEntry[]): "above" | "below" {
+  if (entries.length === 1 && entries[0]!.type === "diaper") return "below";
+  return "above";
+}
+
+function makeBloom(entries: LogEntry[], id: string): BloomCluster {
+  const stemMinutes = medianMinutes(entries);
+  return {
+    id,
+    entries,
+    stemMinutes,
+    stemPct: pctOfDay(stemMinutes),
+    lane: 0,
+    side: preferredSide(entries),
+  };
+}
+
 /**
- * True-time blooms: stem sits on the real clock; close events fan as petals.
+ * True-time blooms: stem on the clock; close events fan as petals.
+ * When footprints would collide on a narrow track, stack on vertical lanes
+ * (keep clock position — don’t merge or slide sideways).
  */
-function buildBlooms(sorted: LogEntry[]): BloomCluster[] {
+function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
   if (sorted.length === 0) return [];
   const groups: LogEntry[][] = [];
   for (const e of sorted) {
@@ -164,24 +224,33 @@ function buildBlooms(sorted: LogEntry[]): BloomCluster[] {
       groups.push([e]);
     }
   }
-  return groups.map((entries, i) => {
-    const stemMinutes = medianMinutes(entries);
-    return {
-      id: `bloom-${i}-${entries[0]!.id}`,
-      entries,
-      stemMinutes,
-      stemPct: pctOfDay(stemMinutes),
-    };
-  });
-}
 
-/** Fan angles (deg from vertical-up), upright icons via counter-rotate in CSS */
-function fanAngles(count: number): number[] {
-  if (count <= 0) return [];
-  if (count === 1) return [0];
-  if (count === 2) return [-28, 28];
-  if (count === 3) return [-36, 0, 36];
-  return [-48, -16, 16, 48].slice(0, count);
+  const base = groups.map((entries, i) =>
+    makeBloom(entries, `bloom-${i}-${entries[0]!.id}`),
+  );
+
+  const width = Math.max(0, trackWidthPx);
+  if (width < 80) return base;
+
+  const placed: BloomCluster[] = [];
+  for (const b of base) {
+    let lane = 0;
+    const half = bloomFootprintHalfPx(b.entries.length);
+    while (lane < MAX_LANES) {
+      const conflict = placed.some((p) => {
+        if (p.side !== b.side || p.lane !== lane) return false;
+        const gapPx =
+          (Math.abs(b.stemMinutes - p.stemMinutes) / DAY_MINUTES) * width;
+        const need =
+          bloomFootprintHalfPx(p.entries.length) + half + BLOOM_GAP_PX;
+        return gapPx < need;
+      });
+      if (!conflict) break;
+      lane += 1;
+    }
+    placed.push({ ...b, lane });
+  }
+  return placed;
 }
 
 function MarkIcon({ entry }: { entry: LogEntry }) {
@@ -226,13 +295,18 @@ function DayTimeline({
   isToday: boolean;
   onSelect: (entry: LogEntry) => void;
 }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(360);
   const [openBloomId, setOpenBloomId] = useState<string | null>(null);
 
   const chronological = useMemo(
     () => [...entries].sort((a, b) => a.at.localeCompare(b.at)),
     [entries],
   );
-  const blooms = useMemo(() => buildBlooms(chronological), [chronological]);
+  const blooms = useMemo(
+    () => buildBlooms(chronological, trackWidth),
+    [chronological, trackWidth],
+  );
   const newestId =
     chronological.length > 0
       ? chronological[chronological.length - 1]!.id
@@ -242,7 +316,17 @@ function DayTimeline({
 
   useEffect(() => {
     setOpenBloomId(null);
-  }, [chronological]);
+  }, [chronological, trackWidth]);
+
+  useEffect(() => {
+    const node = trackRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const apply = () => setTrackWidth(Math.max(1, node.clientWidth));
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, []);
 
   function pickFromBloom(entry: LogEntry) {
     setOpenBloomId(null);
@@ -252,7 +336,12 @@ function DayTimeline({
   return (
     <>
       <div className="timeline-scroll">
-        <div className="timeline" role="list" aria-label="Day timeline">
+        <div
+          className="timeline"
+          ref={trackRef}
+          role="list"
+          aria-label="Day timeline"
+        >
           <div className="timeline-axis" aria-hidden="true" />
           {HOUR_TICKS.map((h) => (
             <div
@@ -274,31 +363,36 @@ function DayTimeline({
             />
           )}
           {blooms.map((bloom) => {
-            const { entries: group, stemPct, id } = bloom;
+            const { entries: group, stemPct, id, lane, side } = bloom;
             const solo = group.length === 1;
             const tone = clusterTone(group);
             const visible = group.slice(0, MAX_FAN_PETALS);
             const overflow = group.length - visible.length;
             const angles = fanAngles(visible.length);
-            /* Slightly tighter fans so a full-width phone day stays legible */
-            const radius = solo ? 30 : 34 + Math.min(group.length, 4) * 2;
-            const soloSide =
-              solo && group[0]!.type === "diaper" ? "below" : "above";
+            const lift = lane * LANE_LIFT_PX;
+            const radius = fanRadius(visible.length, solo) + lift;
+            const stemH = 26 + lift;
             const hasNewest = group.some((e) => e.id === newestId);
 
             return (
               <div
                 key={id}
-                className={`timeline-bloom tone-${tone} side-${soloSide} ${
+                className={`timeline-bloom tone-${tone} side-${side} lane-${lane} ${
                   hasNewest ? "has-newest" : ""
                 } ${solo ? "solo" : "cluster"}`}
-                style={{ left: `${stemPct}%` }}
+                style={
+                  {
+                    left: `${stemPct}%`,
+                    "--stem-h": `${stemH}px`,
+                    zIndex: 2 + lane,
+                  } as CSSProperties
+                }
                 role="listitem"
               >
                 <span className="bloom-stem" aria-hidden="true" />
                 <span className="bloom-pearl" aria-hidden="true" />
                 {visible.map((e, i) => {
-                  const angle = solo && soloSide === "below" ? 180 : angles[i]!;
+                  const angle = solo && side === "below" ? 180 : angles[i]!;
                   const isNewest = e.id === newestId;
                   return (
                     <button
