@@ -204,12 +204,11 @@ function bloomFootprintHalfPx(entries: LogEntry[]): number {
   return Math.sin((maxAngle * Math.PI) / 180) * radius + iconHalf;
 }
 
-function preferredSide(entries: LogEntry[]): "above" | "below" {
-  if (entries.length === 1 && entries[0]!.type === "diaper") return "below";
-  return "above";
-}
-
-function makeBloom(entries: LogEntry[], id: string): BloomCluster {
+function makeBloom(
+  entries: LogEntry[],
+  id: string,
+  side: "above" | "below",
+): BloomCluster {
   const stemMinutes = medianMinutes(entries);
   return {
     id,
@@ -217,17 +216,11 @@ function makeBloom(entries: LogEntry[], id: string): BloomCluster {
     stemMinutes,
     stemPct: pctOfDay(stemMinutes),
     lane: 0,
-    side: preferredSide(entries),
+    side,
   };
 }
 
-/**
- * True-time blooms: stem on the clock; close events fan as petals.
- * When footprints would collide on a narrow track, stack on vertical lanes
- * (keep clock position — don’t merge or slide sideways).
- */
-function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
-  if (sorted.length === 0) return [];
+function groupByTime(sorted: LogEntry[]): LogEntry[][] {
   const groups: LogEntry[][] = [];
   for (const e of sorted) {
     const last = groups[groups.length - 1];
@@ -242,21 +235,23 @@ function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
       groups.push([e]);
     }
   }
+  return groups;
+}
 
-  const base = groups.map((entries, i) =>
-    makeBloom(entries, `bloom-${i}-${entries[0]!.id}`),
-  );
-
+/** Assign vertical lanes within one side when footprints collide. */
+function assignLanes(
+  blooms: BloomCluster[],
+  trackWidthPx: number,
+): BloomCluster[] {
   const width = Math.max(0, trackWidthPx);
-  if (width < 80) return base;
-
+  if (width < 80) return blooms;
   const placed: BloomCluster[] = [];
-  for (const b of base) {
+  for (const b of blooms) {
     let lane = 0;
     const half = bloomFootprintHalfPx(b.entries);
     while (lane < MAX_LANES) {
       const conflict = placed.some((p) => {
-        if (p.side !== b.side || p.lane !== lane) return false;
+        if (p.lane !== lane) return false;
         const gapPx =
           (Math.abs(b.stemMinutes - p.stemMinutes) / DAY_MINUTES) * width;
         const need = bloomFootprintHalfPx(p.entries) + half + BLOOM_GAP_PX;
@@ -268,6 +263,34 @@ function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
     placed.push({ ...b, lane });
   }
   return placed;
+}
+
+/**
+ * Two rows: feeds always above the axis, diapers always below.
+ * Cluster and lane each row independently so cross-type pairs don’t fight.
+ */
+function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
+  if (sorted.length === 0) return [];
+
+  const feeds = sorted.filter((e) => e.type === "feed");
+  const diapers = sorted.filter((e) => e.type === "diaper");
+
+  const feedBlooms = assignLanes(
+    groupByTime(feeds).map((entries, i) =>
+      makeBloom(entries, `feed-${i}-${entries[0]!.id}`, "above"),
+    ),
+    trackWidthPx,
+  );
+  const diaperBlooms = assignLanes(
+    groupByTime(diapers).map((entries, i) =>
+      makeBloom(entries, `diaper-${i}-${entries[0]!.id}`, "below"),
+    ),
+    trackWidthPx,
+  );
+
+  return [...feedBlooms, ...diaperBlooms].sort(
+    (a, b) => a.stemMinutes - b.stemMinutes,
+  );
 }
 
 function MarkIcon({ entry }: { entry: LogEntry }) {
@@ -411,7 +434,8 @@ function DayTimeline({
                 <span className="bloom-stem" aria-hidden="true" />
                 <span className="bloom-pearl" aria-hidden="true" />
                 {visible.map((e, i) => {
-                  const angle = solo && side === "below" ? 180 : angles[i]!;
+                  const raw = angles[i] ?? 0;
+                  const angle = side === "below" ? 180 + raw : raw;
                   const isNewest = e.id === newestId;
                   return (
                     <button
@@ -442,7 +466,7 @@ function DayTimeline({
                     className="bloom-petal bloom-more"
                     style={
                       {
-                        "--angle": "0deg",
+                        "--angle": `${side === "below" ? 180 : 0}deg`,
                         "--r": `${radius + 18}px`,
                       } as CSSProperties
                     }
