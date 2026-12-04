@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-04T00:36:38.990Z",
+  "updatedAt": "2026-12-04T00:58:45.705Z",
   "entries": [
     {
       "id": "d-mx896zf1-hnqa9",
@@ -9,6 +9,11 @@
       "at": "2026-12-03T16:15:00-08:00",
       "kind": "pee",
       "size": "small"
+    },
+    {
+      "id": "v-mx89zf47-f3l1d",
+      "type": "vitamin_d",
+      "at": "2026-12-03T16:15:00-08:00"
     },
     {
       "id": "f-mx85x92y-jhedk",
