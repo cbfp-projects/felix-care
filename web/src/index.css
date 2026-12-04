@@ -9,6 +9,7 @@
   --accent-fg: #f7faf8;
   --diaper: #4a5d8a;
   --bottle: #8a5a3a;
+  --vitamin: #c48a1a;
   --danger: #8b3a3a;
   --ok: #2f5d50;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -29,6 +30,7 @@
     --accent-fg: #0f1614;
     --diaper: #8fa3d4;
     --bottle: #d4a07a;
+    --vitamin: #e0b04a;
   }
 }
 

@@ -22,7 +22,7 @@ import {
 } from "./time";
 import "./App.css";
 
-type Sheet = "diaper" | "feed" | null;
+type Sheet = "diaper" | "feed" | "vitamin_d" | null;
 
 type DayTotals = { ml: number; feeds: number; diapers: number };
 
@@ -43,7 +43,7 @@ function totalsForDay(entries: LogEntry[], key: string): DayTotals {
     if (e.type === "feed") {
       t.feeds += 1;
       t.ml += e.ml;
-    } else {
+    } else if (e.type === "diaper") {
       t.diapers += 1;
     }
   }
@@ -80,6 +80,33 @@ function BottleIcon({ size = 18 }: { size?: number }) {
   );
 }
 
+function VitaminIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
+        const rad = (deg * Math.PI) / 180;
+        const x1 = 12 + Math.cos(rad) * 6.2;
+        const y1 = 12 + Math.sin(rad) * 6.2;
+        const x2 = 12 + Math.cos(rad) * 9.4;
+        const y2 = 12 + Math.sin(rad) * 9.4;
+        return (
+          <line
+            key={deg}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 /** Minutes: events closer than this always merge into one bloom */
 const CLUSTER_GAP_MIN = 30;
 /** Petals shown in the fan before a +N overflow */
@@ -108,6 +135,7 @@ function diaperSizeOf(e: Extract<LogEntry, { type: "diaper" }>): DiaperSize {
 
 function entryLabel(e: LogEntry): string {
   if (e.type === "feed") return `${e.ml} ml`;
+  if (e.type === "vitamin_d") return "Vitamin D";
   const kind = e.kind === "pee" ? "Pee" : "Poop";
   return `${kind} · ${diaperSizeOf(e) === "big" ? "Big" : "Small"}`;
 }
@@ -126,12 +154,15 @@ function diaperGlyphPx(size: DiaperSize): number {
   return size === "big" ? 18 : 12;
 }
 
-function entryTone(e: LogEntry): "feed" | "pee" | "poop" {
+function entryTone(e: LogEntry): "feed" | "pee" | "poop" | "vitamin" {
   if (e.type === "feed") return "feed";
+  if (e.type === "vitamin_d") return "vitamin";
   return e.kind;
 }
 
-function clusterTone(entries: LogEntry[]): "feed" | "pee" | "poop" | "mixed" {
+function clusterTone(
+  entries: LogEntry[],
+): "feed" | "pee" | "poop" | "vitamin" | "mixed" {
   const tones = new Set(entries.map(entryTone));
   if (tones.size !== 1) return "mixed";
   return [...tones][0]!;
@@ -266,14 +297,16 @@ function assignLanes(
 }
 
 /**
- * Two rows: feeds always above the axis, diapers always below.
+ * Two rows: feeds always above the axis, diapers + vitamin D below.
  * Cluster and lane each row independently so cross-type pairs don’t fight.
  */
 function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
   if (sorted.length === 0) return [];
 
   const feeds = sorted.filter((e) => e.type === "feed");
-  const diapers = sorted.filter((e) => e.type === "diaper");
+  const below = sorted.filter(
+    (e) => e.type === "diaper" || e.type === "vitamin_d",
+  );
 
   const feedBlooms = assignLanes(
     groupByTime(feeds).map((entries, i) =>
@@ -281,16 +314,22 @@ function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
     ),
     trackWidthPx,
   );
-  const diaperBlooms = assignLanes(
-    groupByTime(diapers).map((entries, i) =>
-      makeBloom(entries, `diaper-${i}-${entries[0]!.id}`, "below"),
+  const belowBlooms = assignLanes(
+    groupByTime(below).map((entries, i) =>
+      makeBloom(entries, `below-${i}-${entries[0]!.id}`, "below"),
     ),
     trackWidthPx,
   );
 
-  return [...feedBlooms, ...diaperBlooms].sort(
+  return [...feedBlooms, ...belowBlooms].sort(
     (a, b) => a.stemMinutes - b.stemMinutes,
   );
+}
+
+function petalClass(e: LogEntry): string {
+  if (e.type === "feed") return "feed";
+  if (e.type === "vitamin_d") return "vitamin";
+  return `diaper ${e.kind}`;
 }
 
 function MarkIcon({ entry }: { entry: LogEntry }) {
@@ -304,6 +343,17 @@ function MarkIcon({ entry }: { entry: LogEntry }) {
         aria-hidden="true"
       >
         <BottleIcon size={bottle} />
+      </span>
+    );
+  }
+  if (entry.type === "vitamin_d") {
+    return (
+      <span
+        className="timeline-icon"
+        style={{ "--icon-size": "28px" } as CSSProperties}
+        aria-hidden="true"
+      >
+        <VitaminIcon size={16} />
       </span>
     );
   }
@@ -441,9 +491,9 @@ function DayTimeline({
                     <button
                       key={e.id}
                       type="button"
-                      className={`bloom-petal ${
-                        e.type === "feed" ? "feed" : `diaper ${e.kind}`
-                      } ${isNewest ? "newest" : ""}`}
+                      className={`bloom-petal ${petalClass(e)} ${
+                        isNewest ? "newest" : ""
+                      }`}
                       style={
                         {
                           "--angle": `${angle}deg`,
@@ -500,9 +550,7 @@ function DayTimeline({
                 <li key={e.id}>
                   <button
                     type="button"
-                    className={`bloom-list-item ${
-                      e.type === "feed" ? "feed" : `diaper ${e.kind}`
-                    }`}
+                    className={`bloom-list-item ${petalClass(e)}`}
                     onClick={() => pickFromBloom(e)}
                   >
                     <span
@@ -512,10 +560,12 @@ function DayTimeline({
                           ? ({
                               "--icon-size": `${feedIconPx(e.ml)}px`,
                             } as CSSProperties)
-                          : ({
-                              "--icon-size": `${diaperIconPx(diaperSizeOf(e))}px`,
-                              "--glyph-size": `${diaperGlyphPx(diaperSizeOf(e))}px`,
-                            } as CSSProperties)
+                          : e.type === "vitamin_d"
+                            ? ({ "--icon-size": "28px" } as CSSProperties)
+                            : ({
+                                "--icon-size": `${diaperIconPx(diaperSizeOf(e))}px`,
+                                "--glyph-size": `${diaperGlyphPx(diaperSizeOf(e))}px`,
+                              } as CSSProperties)
                       }
                       aria-hidden="true"
                     >
@@ -523,6 +573,8 @@ function DayTimeline({
                         <BottleIcon
                           size={Math.max(12, Math.round(feedIconPx(e.ml) * 0.55))}
                         />
+                      ) : e.type === "vitamin_d" ? (
+                        <VitaminIcon size={16} />
                       ) : (
                         <span
                           className={`glyph diaper ${e.kind} size-${diaperSizeOf(e)}`}
@@ -647,6 +699,9 @@ export default function App() {
       toTimeValue(new Date(Date.now() - 30 * 60 * 1000)),
     ),
   );
+  const [vitaminAt, setVitaminAt] = useState(() =>
+    dayAndTimeToDatetimeLocal(dayKey(new Date()), toTimeValue(new Date())),
+  );
   const [password, setPassword] = useState(
     () => localStorage.getItem(PASSWORD_KEY) ?? "",
   );
@@ -737,6 +792,15 @@ export default function App() {
     setStatus(null);
   }
 
+  function openVitamin() {
+    setEditingId(null);
+    setVitaminAt(
+      dayAndTimeToDatetimeLocal(viewDay, toTimeValue(new Date())),
+    );
+    setSheet("vitamin_d");
+    setStatus(null);
+  }
+
   function openEdit(entry: LogEntry) {
     setEditingId(entry.id);
     setStatus(null);
@@ -744,6 +808,9 @@ export default function App() {
       setFeedMl(entry.ml);
       setFeedAt(isoToDatetimeLocal(entry.at));
       setSheet("feed");
+    } else if (entry.type === "vitamin_d") {
+      setVitaminAt(isoToDatetimeLocal(entry.at));
+      setSheet("vitamin_d");
     } else {
       setDiaperKind(entry.kind);
       setDiaperSize(diaperSizeOf(entry));
@@ -818,6 +885,24 @@ export default function App() {
     );
   }
 
+  async function submitVitamin() {
+    if (!log) return;
+    const at = fromDatetimeLocalValue(vitaminAt);
+    const entry: LogEntry = {
+      id: editingId ?? newId("v"),
+      type: "vitamin_d",
+      at,
+    };
+    const entries = editingId
+      ? log.entries.map((e) => (e.id === editingId ? entry : e))
+      : [...log.entries, entry];
+    setViewDay(dayKey(at));
+    await persist(
+      { ...log, entries },
+      editingId ? "care: edit vitamin D" : "care: vitamin D",
+    );
+  }
+
   async function deleteEditing() {
     if (!log || !editingId) return;
     if (!window.confirm("Delete this entry?")) return;
@@ -844,6 +929,9 @@ export default function App() {
         </button>
         <button type="button" className="big bottle" onClick={openFeed}>
           <strong>Biberon</strong>
+        </button>
+        <button type="button" className="big vitamin" onClick={openVitamin}>
+          <strong>Vitamin D</strong>
         </button>
       </div>
 
@@ -984,6 +1072,65 @@ export default function App() {
                 type="button"
                 className="submit"
                 onClick={() => void submitDiaper()}
+                disabled={saving}
+              >
+                {saving ? "Saving…" : "Save"}
+              </button>
+            </div>
+            {editingId && (
+              <button
+                type="button"
+                className="delete-link"
+                onClick={() => void deleteEditing()}
+                disabled={saving}
+              >
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {sheet === "vitamin_d" && (
+        <div className="overlay" role="dialog" aria-modal="true">
+          <div className="sheet">
+            <h2>{editingId ? "Edit vitamin D" : "Vitamin D"}</h2>
+            <div className="field">
+              <label htmlFor="vitamin-at">Time</label>
+              <input
+                id="vitamin-at"
+                type="time"
+                value={timePartFromDatetimeLocal(vitaminAt)}
+                onChange={(ev) =>
+                  setVitaminAt(withTimePart(vitaminAt, ev.target.value))
+                }
+              />
+            </div>
+            {githubSave && (
+              <div className="field">
+                <label htmlFor="pw-v">Household password</label>
+                <input
+                  id="pw-v"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(ev) => setPassword(ev.target.value)}
+                />
+              </div>
+            )}
+            <div className="sheet-actions">
+              <button
+                type="button"
+                className="cancel"
+                onClick={closeSheet}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="submit"
+                onClick={() => void submitVitamin()}
                 disabled={saving}
               >
                 {saving ? "Saving…" : "Save"}

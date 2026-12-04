@@ -20,7 +20,14 @@ export type DiaperEntry = {
   note?: string;
 };
 
-export type LogEntry = FeedEntry | DiaperEntry;
+export type VitaminDEntry = {
+  id: string;
+  type: "vitamin_d";
+  at: string;
+  note?: string;
+};
+
+export type LogEntry = FeedEntry | DiaperEntry | VitaminDEntry;
 
 export type CareLog = {
   version: 1;

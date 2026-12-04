@@ -30,15 +30,15 @@
 
 .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
 }
 
 .big {
   border: none;
   border-radius: 18px;
   min-height: 96px;
-  padding: 18px 14px;
+  padding: 18px 10px;
   color: #fff;
   display: flex;
   align-items: center;
@@ -48,7 +48,8 @@
 }
 
 .big strong {
-  font-size: 1.35rem;
+  font-size: 1.1rem;
+  line-height: 1.2;
 }
 
 .big.diaper {
@@ -57,6 +58,10 @@
 
 .big.bottle {
   background: var(--bottle);
+}
+
+.big.vitamin {
+  background: var(--vitamin);
 }
 
 .big:active {
@@ -269,6 +274,10 @@
   background: color-mix(in srgb, #8a5a3a 65%, var(--line));
 }
 
+.timeline-bloom.tone-vitamin .bloom-stem {
+  background: color-mix(in srgb, var(--vitamin) 65%, var(--line));
+}
+
 .timeline-bloom.tone-mixed .bloom-stem {
   background: linear-gradient(
     180deg,
@@ -301,6 +310,10 @@
 
 .timeline-bloom.tone-poop .bloom-pearl {
   background: #8a5a3a;
+}
+
+.timeline-bloom.tone-vitamin .bloom-pearl {
+  background: var(--vitamin);
 }
 
 .timeline-bloom.tone-mixed .bloom-pearl {
@@ -377,6 +390,10 @@
 
 .bloom-petal.feed .timeline-icon {
   color: var(--bottle);
+}
+
+.bloom-petal.vitamin .timeline-icon {
+  color: var(--vitamin);
 }
 
 .bloom-petal.newest .timeline-icon {
@@ -465,6 +482,10 @@
 
 .bloom-list-item.feed .bloom-list-icon {
   color: var(--bottle);
+}
+
+.bloom-list-item.vitamin .bloom-list-icon {
+  color: var(--vitamin);
 }
 
 .bloom-list-main {
