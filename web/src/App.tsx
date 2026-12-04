@@ -140,10 +140,18 @@ function entryLabel(e: LogEntry): string {
   return `${kind} · ${diaperSizeOf(e) === "big" ? "Big" : "Small"}`;
 }
 
-/** Non-linear icon diameter so small feeds stay tappable and large ones read bigger */
+/**
+ * Bottle icon diameter from volume.
+ * Power law so radius(10 ml) = ½ radius(100 ml):
+ *   α = log(0.5) / log(0.1) ≈ 0.301, diameter ∝ ml^α, pinned at 100 ml → 34px.
+ */
+const FEED_ICON_EXP = Math.log(0.5) / Math.log(0.1);
+const FEED_ICON_AT_100 = 34;
+
 function feedIconPx(ml: number): number {
-  const t = Math.sqrt(Math.min(VOLUME_MAX, Math.max(0, ml)) / VOLUME_MAX);
-  return Math.round(22 + t * 16); // ~22px at 0 → ~38px at 150
+  const v = Math.min(VOLUME_MAX, Math.max(0, ml));
+  if (v <= 0) return Math.round(FEED_ICON_AT_100 * Math.pow(1 / 100, FEED_ICON_EXP));
+  return Math.round(FEED_ICON_AT_100 * Math.pow(v / 100, FEED_ICON_EXP));
 }
 
 function diaperIconPx(size: DiaperSize): number {
@@ -297,31 +305,31 @@ function assignLanes(
 }
 
 /**
- * Two rows: feeds always above the axis, diapers + vitamin D below.
+ * Two rows: feeds + vitamin D above the axis, diapers below.
  * Cluster and lane each row independently so cross-type pairs don’t fight.
  */
 function buildBlooms(sorted: LogEntry[], trackWidthPx: number): BloomCluster[] {
   if (sorted.length === 0) return [];
 
-  const feeds = sorted.filter((e) => e.type === "feed");
-  const below = sorted.filter(
-    (e) => e.type === "diaper" || e.type === "vitamin_d",
+  const above = sorted.filter(
+    (e) => e.type === "feed" || e.type === "vitamin_d",
   );
+  const diapers = sorted.filter((e) => e.type === "diaper");
 
-  const feedBlooms = assignLanes(
-    groupByTime(feeds).map((entries, i) =>
-      makeBloom(entries, `feed-${i}-${entries[0]!.id}`, "above"),
+  const aboveBlooms = assignLanes(
+    groupByTime(above).map((entries, i) =>
+      makeBloom(entries, `above-${i}-${entries[0]!.id}`, "above"),
     ),
     trackWidthPx,
   );
-  const belowBlooms = assignLanes(
-    groupByTime(below).map((entries, i) =>
-      makeBloom(entries, `below-${i}-${entries[0]!.id}`, "below"),
+  const diaperBlooms = assignLanes(
+    groupByTime(diapers).map((entries, i) =>
+      makeBloom(entries, `diaper-${i}-${entries[0]!.id}`, "below"),
     ),
     trackWidthPx,
   );
 
-  return [...feedBlooms, ...belowBlooms].sort(
+  return [...aboveBlooms, ...diaperBlooms].sort(
     (a, b) => a.stemMinutes - b.stemMinutes,
   );
 }
