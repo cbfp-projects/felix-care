@@ -651,13 +651,135 @@ function TrendSparks({
   onRangeChange: (range: TrendRange) => void;
   onSelect: (key: string) => void;
 }) {
-  const maxMl = Math.max(1, ...series.map((s) => s.ml));
-  const maxDiapers = Math.max(1, ...series.map((s) => s.diapers));
-  const barMax = 44;
+  const ML_GUIDE_MAJOR = [220, 440, 660] as const;
+  const ML_GUIDE_MINOR = [110, 330, 550] as const;
+  const DIAPER_GUIDE = 6;
+  const plotH = 48;
+  const maxMl = Math.max(
+    ML_GUIDE_MAJOR[ML_GUIDE_MAJOR.length - 1]!,
+    ...series.map((s) => s.ml),
+  );
+  const maxDiapers = Math.max(DIAPER_GUIDE, ...series.map((s) => s.diapers), 1);
   const dense = range === "month";
+  const cols = `repeat(${series.length}, minmax(0, 1fr))`;
+
+  function guideBottom(value: number, max: number): string {
+    return `${(value / max) * 100}%`;
+  }
 
   return (
     <div className={`trends ${dense ? "trends-month" : "trends-week"}`}>
+      <div className="trend-row" aria-label="Daily feed volume">
+        <span className="trend-label">ml</span>
+        <div className="trend-plot" style={{ height: plotH }}>
+          {ML_GUIDE_MINOR.map((v) => (
+            <span
+              key={`ml-min-${v}`}
+              className="trend-guide minor"
+              style={{ bottom: guideBottom(v, maxMl) }}
+              aria-hidden="true"
+            />
+          ))}
+          {ML_GUIDE_MAJOR.map((v) => (
+            <span
+              key={`ml-maj-${v}`}
+              className="trend-guide major"
+              style={{ bottom: guideBottom(v, maxMl) }}
+              aria-hidden="true"
+            />
+          ))}
+          <div className="trend-bars" style={{ gridTemplateColumns: cols }}>
+            {series.map((s) => {
+              const selected = s.key === selectedKey;
+              const h = Math.max(
+                s.ml > 0 ? 4 : 2,
+                Math.round((s.ml / maxMl) * plotH),
+              );
+              const sum = s.ml || 1;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  className={`trend-col ${selected ? "active" : ""}`}
+                  title={`${s.label}: ${s.ml} ml · ${s.feeds} feeds`}
+                  aria-label={`${s.label}: ${s.ml} milliliters, ${s.feeds} feeds`}
+                  onClick={() => onSelect(s.key)}
+                >
+                  <span className="trend-stack" style={{ height: h }}>
+                    {s.feedMls.map((ml, i) => (
+                      <span
+                        key={`${s.key}-f${i}`}
+                        className={`trend-seg feed-tone-${i % 8}`}
+                        style={{ flex: `0 0 ${(ml / sum) * 100}%` }}
+                        title={`Feed ${i + 1}: ${ml} ml`}
+                      />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="trend-row" aria-label="Daily diapers">
+        <span className="trend-label">diapers</span>
+        <div className="trend-plot" style={{ height: plotH }}>
+          <span
+            className="trend-guide major"
+            style={{ bottom: guideBottom(DIAPER_GUIDE, maxDiapers) }}
+            aria-hidden="true"
+          />
+          <div className="trend-bars" style={{ gridTemplateColumns: cols }}>
+            {series.map((s) => {
+              const selected = s.key === selectedKey;
+              const h = Math.max(
+                s.diapers > 0 ? 4 : 2,
+                Math.round((s.diapers / maxDiapers) * plotH),
+              );
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  className={`trend-col ${selected ? "active" : ""}`}
+                  title={`${s.label}: ${s.diapers} diapers`}
+                  aria-label={`${s.label}: ${s.diapers} diapers`}
+                  onClick={() => onSelect(s.key)}
+                >
+                  <span className="trend-stack" style={{ height: h }}>
+                    {s.diaperKinds.map((kind, i) => (
+                      <span
+                        key={`${s.key}-d${i}`}
+                        className={`trend-seg diaper-${kind}`}
+                        style={{ flex: "1 1 0" }}
+                        title={kind}
+                      />
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="trend-day-labels" aria-hidden="true">
+        <span className="trend-label" />
+        <div
+          className="trend-bars trend-label-row"
+          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
+        >
+          {series.map((s) => (
+            <span
+              key={s.key}
+              className={`trend-day-label ${s.key === selectedKey ? "active" : ""}`}
+            >
+              {dense ? s.shortLabel : s.label}
+            </span>
+          ))}
+        </div>
+      </div>
+
       <div className="trend-range" role="tablist" aria-label="Trend range">
         <button
           type="button"
@@ -677,95 +799,6 @@ function TrendSparks({
         >
           Last month
         </button>
-      </div>
-
-      <div className="trend-row" aria-label="Daily feed volume">
-        <span className="trend-label">ml</span>
-        <div
-          className="trend-bars"
-          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
-        >
-          {series.map((s) => {
-            const selected = s.key === selectedKey;
-            const h = Math.max(s.ml > 0 ? 4 : 2, Math.round((s.ml / maxMl) * barMax));
-            const sum = s.ml || 1;
-            return (
-              <button
-                key={s.key}
-                type="button"
-                className={`trend-col ${selected ? "active" : ""}`}
-                title={`${s.label}: ${s.ml} ml · ${s.feeds} feeds`}
-                aria-label={`${s.label}: ${s.ml} milliliters, ${s.feeds} feeds`}
-                onClick={() => onSelect(s.key)}
-              >
-                <span className="trend-stack" style={{ height: h }}>
-                  {s.feedMls.map((ml, i) => (
-                    <span
-                      key={`${s.key}-f${i}`}
-                      className={`trend-seg feed-tone-${i % 8}`}
-                      style={{ flex: `0 0 ${(ml / sum) * 100}%` }}
-                      title={`Feed ${i + 1}: ${ml} ml`}
-                    />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="trend-row" aria-label="Daily diapers">
-        <span className="trend-label">diapers</span>
-        <div
-          className="trend-bars"
-          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
-        >
-          {series.map((s) => {
-            const selected = s.key === selectedKey;
-            const h = Math.max(
-              s.diapers > 0 ? 4 : 2,
-              Math.round((s.diapers / maxDiapers) * barMax),
-            );
-            return (
-              <button
-                key={s.key}
-                type="button"
-                className={`trend-col ${selected ? "active" : ""}`}
-                title={`${s.label}: ${s.diapers} diapers`}
-                aria-label={`${s.label}: ${s.diapers} diapers`}
-                onClick={() => onSelect(s.key)}
-              >
-                <span className="trend-stack" style={{ height: h }}>
-                  {s.diaperKinds.map((kind, i) => (
-                    <span
-                      key={`${s.key}-d${i}`}
-                      className={`trend-seg diaper-${kind}`}
-                      style={{ flex: "1 1 0" }}
-                      title={kind}
-                    />
-                  ))}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="trend-day-labels" aria-hidden="true">
-        <span className="trend-label" />
-        <div
-          className="trend-bars trend-label-row"
-          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
-        >
-          {series.map((s) => (
-            <span
-              key={s.key}
-              className={`trend-day-label ${s.key === selectedKey ? "active" : ""}`}
-            >
-              {dense ? s.shortLabel : s.label}
-            </span>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -1041,39 +1074,6 @@ export default function App() {
           onRangeChange={setTrendRange}
           onSelect={setViewDay}
         />
-
-        <div className="day-nav">
-          <button
-            type="button"
-            className="nav-btn"
-            aria-label="Previous day"
-            onClick={() => setViewDay((d) => shiftDayKey(d, -1))}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="day-title"
-            onClick={() => setViewDay(today)}
-            title="Jump to today"
-          >
-            {dayTitle}
-          </button>
-          <button
-            type="button"
-            className="nav-btn"
-            aria-label="Next day"
-            disabled={viewDay >= today}
-            onClick={() =>
-              setViewDay((d) => {
-                const next = shiftDayKey(d, 1);
-                return next > today ? today : next;
-              })
-            }
-          >
-            ›
-          </button>
-        </div>
       </section>
 
       <section className="panel timeline-panel">
