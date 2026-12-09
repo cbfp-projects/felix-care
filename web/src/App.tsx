@@ -15,6 +15,7 @@ import {
   formatDayHeading,
   fromDatetimeLocalValue,
   isoToDatetimeLocal,
+  parseDayKey,
   shiftDayKey,
   timePartFromDatetimeLocal,
   toTimeValue,
@@ -24,30 +25,51 @@ import "./App.css";
 
 type Sheet = "diaper" | "feed" | "vitamin_d" | null;
 
-type DayTotals = { ml: number; feeds: number; diapers: number };
-
 const VOLUME_MIN = 0;
 const VOLUME_MAX = 150;
 const VOLUME_TICKS = [30, 60, 90, 120] as const;
 const PASSWORD_KEY = "felix-care-household-secret";
-const TREND_DAYS = 7;
+const TREND_RANGE_WEEK = 7;
+const TREND_RANGE_MONTH = 30;
+type TrendRange = "week" | "month";
 
-function emptyTotals(): DayTotals {
-  return { ml: 0, feeds: 0, diapers: 0 };
-}
+type TrendDay = {
+  key: string;
+  label: string;
+  shortLabel: string;
+  ml: number;
+  feeds: number;
+  diapers: number;
+  /** Chronological (oldest → newest); stack draws bottom → top */
+  feedMls: number[];
+  diaperKinds: DiaperKind[];
+};
 
-function totalsForDay(entries: LogEntry[], key: string): DayTotals {
-  const t = emptyTotals();
-  for (const e of entries) {
-    if (dayKey(e.at) !== key) continue;
+function dayBreakdown(entries: LogEntry[], key: string): TrendDay {
+  const day = entries
+    .filter((e) => dayKey(e.at) === key)
+    .sort((a, b) => a.at.localeCompare(b.at));
+  const feedMls: number[] = [];
+  const diaperKinds: DiaperKind[] = [];
+  let ml = 0;
+  for (const e of day) {
     if (e.type === "feed") {
-      t.feeds += 1;
-      t.ml += e.ml;
+      feedMls.push(e.ml);
+      ml += e.ml;
     } else if (e.type === "diaper") {
-      t.diapers += 1;
+      diaperKinds.push(e.kind);
     }
   }
-  return t;
+  return {
+    key,
+    label: "",
+    shortLabel: "",
+    ml,
+    feeds: feedMls.length,
+    diapers: diaperKinds.length,
+    feedMls,
+    diaperKinds,
+  };
 }
 
 const DAY_MINUTES = 24 * 60;
@@ -619,68 +641,132 @@ function DayTimeline({
 function TrendSparks({
   series,
   selectedKey,
+  range,
+  onRangeChange,
   onSelect,
 }: {
-  series: { key: string; label: string; ml: number; feeds: number; diapers: number }[];
+  series: TrendDay[];
   selectedKey: string;
+  range: TrendRange;
+  onRangeChange: (range: TrendRange) => void;
   onSelect: (key: string) => void;
 }) {
   const maxMl = Math.max(1, ...series.map((s) => s.ml));
-  const maxFeeds = Math.max(1, ...series.map((s) => s.feeds));
   const maxDiapers = Math.max(1, ...series.map((s) => s.diapers));
+  const barMax = 44;
+  const dense = range === "month";
 
   return (
-    <div className="trends" aria-label="7-day trends">
-      {(
-        [
-          {
-            id: "ml",
-            label: "ml",
-            max: maxMl,
-            get: (s: (typeof series)[0]) => s.ml,
-            format: (v: number) => String(v),
-          },
-          {
-            id: "feeds",
-            label: "feeds",
-            max: maxFeeds,
-            get: (s: (typeof series)[0]) => s.feeds,
-            format: (v: number) => String(v),
-          },
-          {
-            id: "diapers",
-            label: "diapers",
-            max: maxDiapers,
-            get: (s: (typeof series)[0]) => s.diapers,
-            format: (v: number) => String(v),
-          },
-        ] as const
-      ).map((row) => (
-        <div key={row.id} className="trend-row">
-          <span className="trend-label">{row.label}</span>
-          <div className="trend-bars">
-            {series.map((s) => {
-              const v = row.get(s);
-              const selected = s.key === selectedKey;
-              const h = Math.max(v > 0 ? 4 : 2, Math.round((v / row.max) * 36));
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  className={`trend-col ${selected ? "active" : ""}`}
-                  title={`${s.label}: ${v}`}
-                  onClick={() => onSelect(s.key)}
-                >
-                  {selected && (
-                    <span className="trend-value">{row.format(v)}</span>
-                  )}
-                  <span className="trend-bar" style={{ height: h }} />
-                </button>
-              );
-            })}
-          </div>
+    <div className={`trends ${dense ? "trends-month" : "trends-week"}`}>
+      <div className="trend-range" role="tablist" aria-label="Trend range">
+        <button
+          type="button"
+          role="tab"
+          aria-pressed={range === "week"}
+          className={range === "week" ? "active" : ""}
+          onClick={() => onRangeChange("week")}
+        >
+          Last week
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-pressed={range === "month"}
+          className={range === "month" ? "active" : ""}
+          onClick={() => onRangeChange("month")}
+        >
+          Last month
+        </button>
+      </div>
+
+      <div className="trend-row" aria-label="Daily feed volume">
+        <span className="trend-label">ml</span>
+        <div
+          className="trend-bars"
+          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
+        >
+          {series.map((s) => {
+            const selected = s.key === selectedKey;
+            const h = Math.max(s.ml > 0 ? 4 : 2, Math.round((s.ml / maxMl) * barMax));
+            const sum = s.ml || 1;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                className={`trend-col ${selected ? "active" : ""}`}
+                title={`${s.label}: ${s.ml} ml · ${s.feeds} feeds`}
+                aria-label={`${s.label}: ${s.ml} milliliters, ${s.feeds} feeds`}
+                onClick={() => onSelect(s.key)}
+              >
+                <span className="trend-stack" style={{ height: h }}>
+                  {s.feedMls.map((ml, i) => (
+                    <span
+                      key={`${s.key}-f${i}`}
+                      className={`trend-seg feed-tone-${i % 8}`}
+                      style={{ flex: `0 0 ${(ml / sum) * 100}%` }}
+                      title={`Feed ${i + 1}: ${ml} ml`}
+                    />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      ))}
+      </div>
+
+      <div className="trend-row" aria-label="Daily diapers">
+        <span className="trend-label">diapers</span>
+        <div
+          className="trend-bars"
+          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
+        >
+          {series.map((s) => {
+            const selected = s.key === selectedKey;
+            const h = Math.max(
+              s.diapers > 0 ? 4 : 2,
+              Math.round((s.diapers / maxDiapers) * barMax),
+            );
+            return (
+              <button
+                key={s.key}
+                type="button"
+                className={`trend-col ${selected ? "active" : ""}`}
+                title={`${s.label}: ${s.diapers} diapers`}
+                aria-label={`${s.label}: ${s.diapers} diapers`}
+                onClick={() => onSelect(s.key)}
+              >
+                <span className="trend-stack" style={{ height: h }}>
+                  {s.diaperKinds.map((kind, i) => (
+                    <span
+                      key={`${s.key}-d${i}`}
+                      className={`trend-seg diaper-${kind}`}
+                      style={{ flex: "1 1 0" }}
+                      title={kind}
+                    />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="trend-day-labels" aria-hidden="true">
+        <span className="trend-label" />
+        <div
+          className="trend-bars trend-label-row"
+          style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
+        >
+          {series.map((s) => (
+            <span
+              key={s.key}
+              className={`trend-day-label ${s.key === selectedKey ? "active" : ""}`}
+            >
+              {dense ? s.shortLabel : s.label}
+            </span>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -694,6 +780,7 @@ export default function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [viewDay, setViewDay] = useState(() => dayKey(new Date()));
+  const [trendRange, setTrendRange] = useState<TrendRange>("week");
 
   const [diaperKind, setDiaperKind] = useState<DiaperKind>("pee");
   const [diaperSize, setDiaperSize] = useState<DiaperSize>("small");
@@ -752,24 +839,24 @@ export default function App() {
 
   const trendSeries = useMemo(() => {
     const entries = log?.entries ?? [];
-    const out: {
-      key: string;
-      label: string;
-      ml: number;
-      feeds: number;
-      diapers: number;
-    }[] = [];
-    for (let i = TREND_DAYS - 1; i >= 0; i -= 1) {
+    const days =
+      trendRange === "week" ? TREND_RANGE_WEEK : TREND_RANGE_MONTH;
+    const out: TrendDay[] = [];
+    for (let i = days - 1; i >= 0; i -= 1) {
       const key = shiftDayKey(today, -i);
-      const t = totalsForDay(entries, key);
+      const t = dayBreakdown(entries, key);
+      const d = parseDayKey(key);
       out.push({
-        key,
-        label: formatDayHeading(key, today),
         ...t,
+        label:
+          trendRange === "week"
+            ? d.toLocaleDateString(undefined, { weekday: "short" })
+            : String(d.getDate()),
+        shortLabel: String(d.getDate()),
       });
     }
     return out;
-  }, [log, today]);
+  }, [log, today, trendRange]);
 
   function closeSheet() {
     setSheet(null);
@@ -950,6 +1037,8 @@ export default function App() {
         <TrendSparks
           series={trendSeries}
           selectedKey={viewDay}
+          range={trendRange}
+          onRangeChange={setTrendRange}
           onSelect={setViewDay}
         />
 
