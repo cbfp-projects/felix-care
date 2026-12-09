@@ -720,6 +720,17 @@ function TrendSparks({
             })}
           </div>
         </div>
+        <div className="trend-axis" style={{ height: plotH }} aria-hidden="true">
+          {ML_GUIDE_MAJOR.map((v) => (
+            <span
+              key={`ml-tick-${v}`}
+              className="trend-axis-tick"
+              style={{ bottom: guideBottom(v, maxMl) }}
+            >
+              {v}
+            </span>
+          ))}
+        </div>
       </div>
 
       <div className="trend-row" aria-label="Daily diapers">
@@ -761,6 +772,14 @@ function TrendSparks({
             })}
           </div>
         </div>
+        <div className="trend-axis" style={{ height: plotH }} aria-hidden="true">
+          <span
+            className="trend-axis-tick"
+            style={{ bottom: guideBottom(DIAPER_GUIDE, maxDiapers) }}
+          >
+            {DIAPER_GUIDE}
+          </span>
+        </div>
       </div>
 
       <div className="trend-day-labels" aria-hidden="true">
@@ -778,6 +797,7 @@ function TrendSparks({
             </span>
           ))}
         </div>
+        <span className="trend-axis-spacer" />
       </div>
 
       <div className="trend-range" role="tablist" aria-label="Trend range">

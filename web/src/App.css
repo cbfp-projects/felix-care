@@ -114,8 +114,8 @@
 .trend-row,
 .trend-day-labels {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 52px minmax(0, 1fr) 28px;
+  gap: 6px;
   align-items: end;
 }
 
@@ -131,6 +131,26 @@
   position: relative;
   min-width: 0;
   width: 100%;
+}
+
+.trend-axis {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+}
+
+.trend-axis-tick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-axis-spacer {
+  display: block;
 }
 
 .trend-guide {
