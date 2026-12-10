@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-10T02:50:35.324Z",
+  "updatedAt": "2026-12-10T02:50:54.820Z",
   "entries": [
     {
       "id": "d-mxgymcaj-wp125",
@@ -9,6 +9,12 @@
       "at": "2026-12-09T18:36:00-08:00",
       "kind": "poop",
       "size": "big"
+    },
+    {
+      "id": "f-mxgymrc4-8qf64",
+      "type": "feed",
+      "at": "2026-12-09T18:06:00-08:00",
+      "ml": 80
     },
     {
       "id": "d-mxgtnlb2-plh5t",
