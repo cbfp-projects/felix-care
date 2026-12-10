@@ -222,6 +222,42 @@
   outline-offset: 1px;
 }
 
+.trend-col {
+  position: relative;
+}
+
+/* ml total for the selected day, overlaid on its bar */
+.trend-value {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  z-index: 3;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--fg);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--fg) 18%, transparent);
+}
+
+/* Don't spill into the label / axis gutters on the outermost bars */
+.trend-value.edge-start {
+  left: 0;
+  transform: translate(0, 50%);
+}
+
+.trend-value.edge-end {
+  left: auto;
+  right: 0;
+  transform: translate(0, 50%);
+}
+
 .trend-seg {
   width: 100%;
   min-height: 2px;
@@ -264,20 +300,40 @@
   display: block;
   text-align: center;
   font-size: 0.62rem;
-  line-height: 1.1;
+  line-height: 1.15;
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: clip;
+  overflow: visible;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .trends-week .trend-day-label {
   font-size: 0.68rem;
+  /* Weekday names are wider than day numbers — allow slight bleed
+     into adjacent empty gutter without stacking on neighbors. */
+  letter-spacing: -0.01em;
+}
+
+.trends-month .trend-label-row {
+  min-height: 1.35em;
+}
+
+.trends-month .trend-day-label {
+  font-size: 0.58rem;
+  font-variant-numeric: tabular-nums;
+  /* Sparse labels (1, 5, 10…) — nudge so they sit centered on the bar */
+  transform: translateX(0);
+}
+
+.trends-month .trend-day-label.is-blank {
+  visibility: hidden;
 }
 
 .trend-day-label.active {
   color: var(--accent);
   font-weight: 600;
+  z-index: 1;
+  position: relative;
 }
 
 .timeline-panel {

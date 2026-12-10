@@ -689,13 +689,17 @@ function TrendSparks({
             />
           ))}
           <div className="trend-bars" style={{ gridTemplateColumns: cols }}>
-            {series.map((s) => {
+            {series.map((s, i) => {
               const selected = s.key === selectedKey;
               const h = Math.max(
                 s.ml > 0 ? 4 : 2,
                 Math.round((s.ml / maxMl) * plotH),
               );
               const sum = s.ml || 1;
+              // Keep the value pill inside the plot; short bars sit it just above the floor.
+              const pillBottom = Math.max(h / 2, 9);
+              const edge =
+                i <= 1 ? "edge-start" : i >= series.length - 2 ? "edge-end" : "";
               return (
                 <button
                   key={s.key}
@@ -705,6 +709,15 @@ function TrendSparks({
                   aria-label={`${s.label}: ${s.ml} milliliters, ${s.feeds} feeds`}
                   onClick={() => onSelect(s.key)}
                 >
+                  {selected && (
+                    <span
+                      className={`trend-value ${edge}`.trim()}
+                      style={{ bottom: pillBottom }}
+                      aria-hidden="true"
+                    >
+                      {s.ml}
+                    </span>
+                  )}
                   <span className="trend-stack" style={{ height: h }}>
                     {s.feedMls.map((ml, i) => (
                       <span
@@ -788,14 +801,28 @@ function TrendSparks({
           className="trend-bars trend-label-row"
           style={{ gridTemplateColumns: `repeat(${series.length}, minmax(0, 1fr))` }}
         >
-          {series.map((s) => (
-            <span
-              key={s.key}
-              className={`trend-day-label ${s.key === selectedKey ? "active" : ""}`}
-            >
-              {dense ? s.shortLabel : s.label}
-            </span>
-          ))}
+          {series.map((s, i) => {
+            const selected = s.key === selectedKey;
+            // Month packs ~30 columns — show ends + every 5th day + selection
+            // so adjacent day numbers don't collide under the bars.
+            const dayNum = Number(s.shortLabel);
+            const showDense =
+              selected ||
+              i === 0 ||
+              i === series.length - 1 ||
+              dayNum === 1 ||
+              dayNum % 5 === 0;
+            const show = !dense || showDense;
+            return (
+              <span
+                key={s.key}
+                className={`trend-day-label ${selected ? "active" : ""} ${show ? "" : "is-blank"}`.trim()}
+                title={s.label}
+              >
+                {show ? (dense ? s.shortLabel : s.label) : ""}
+              </span>
+            );
+          })}
         </div>
         <span className="trend-axis-spacer" />
       </div>
