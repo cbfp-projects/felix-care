@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-11T02:15:37.490Z",
+  "updatedAt": "2026-12-11T02:16:07.716Z",
   "entries": [
     {
       "id": "d-mxict89d-zuj5x",
@@ -9,6 +9,12 @@
       "at": "2026-12-10T18:15:00-08:00",
       "kind": "poop",
       "size": "small"
+    },
+    {
+      "id": "f-mxictvkz-2kmk0",
+      "type": "feed",
+      "at": "2026-12-10T17:40:00-08:00",
+      "ml": 55
     },
     {
       "id": "d-mxib0txh-bh2gq",
