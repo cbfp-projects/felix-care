@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-12T11:36:41.436Z",
+  "updatedAt": "2026-12-12T14:36:04.066Z",
   "entries": [
+    {
+      "id": "f-mxkipaoy-eosuj",
+      "type": "feed",
+      "at": "2026-12-12T06:15:00-08:00",
+      "ml": 60
+    },
     {
       "id": "f-mxkcam70-5mk61",
       "type": "feed",
