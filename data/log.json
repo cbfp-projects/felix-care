@@ -1,8 +1,15 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-13T00:05:32.542Z",
+  "updatedAt": "2026-12-13T00:28:04.739Z",
   "entries": [
+    {
+      "id": "d-mxl3ummb-1mp9y",
+      "type": "diaper",
+      "at": "2026-12-12T16:20:00-08:00",
+      "kind": "poop",
+      "size": "big"
+    },
     {
       "id": "f-mxl2ra4u-7uvxt",
       "type": "feed",
