@@ -1,8 +1,13 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-15T20:20:07.445Z",
+  "updatedAt": "2026-12-15T21:33:57.651Z",
   "entries": [
+    {
+      "id": "v-mxp7y9lf-gfpyz",
+      "type": "vitamin_d",
+      "at": "2026-12-15T13:15:00-08:00"
+    },
     {
       "id": "d-mxp5aegn-o022f",
       "type": "diaper",
