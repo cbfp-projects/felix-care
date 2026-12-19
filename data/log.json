@@ -1,20 +1,20 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-19T14:09:06.142Z",
+  "updatedAt": "2026-12-19T14:09:56.295Z",
   "entries": [
+    {
+      "id": "d-mxuhtkym-u08w4",
+      "type": "diaper",
+      "at": "2026-12-19T05:45:00-08:00",
+      "kind": "pee",
+      "size": "big"
+    },
     {
       "id": "f-mxuhszb3-rckwf",
       "type": "feed",
       "at": "2026-12-19T05:15:00-08:00",
       "ml": 80
-    },
-    {
-      "id": "d-mxuhtkym-u08w4",
-      "type": "diaper",
-      "at": "2026-12-19T05:15:00-08:00",
-      "kind": "pee",
-      "size": "big"
     },
     {
       "id": "f-mxuaqo66-ophgb",
