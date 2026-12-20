@@ -1,12 +1,19 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-20T19:12:26.430Z",
+  "updatedAt": "2026-12-20T19:12:41.024Z",
   "entries": [
     {
       "id": "v-mxw83j26-w6ut3",
       "type": "vitamin_d",
       "at": "2026-12-20T10:50:00-08:00"
+    },
+    {
+      "id": "d-mxw83ubk-l59w3",
+      "type": "diaper",
+      "at": "2026-12-20T10:45:00-08:00",
+      "kind": "pee",
+      "size": "small"
     },
     {
       "id": "f-mxw4jb0l-t2ufr",
