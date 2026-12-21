@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-21T05:42:49.609Z",
+  "updatedAt": "2026-12-21T06:42:32.195Z",
   "entries": [
+    {
+      "id": "f-mxwwqzyb-ximn3",
+      "type": "feed",
+      "at": "2026-12-20T22:30:00-08:00",
+      "ml": 90
+    },
     {
       "id": "f-mxwobsi5-36asl",
       "type": "feed",
