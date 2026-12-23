@@ -1,19 +1,19 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-23T20:45:14.462Z",
+  "updatedAt": "2026-12-23T20:45:32.434Z",
   "entries": [
-    {
-      "id": "v-my0lq5je-j1dq6",
-      "type": "vitamin_d",
-      "at": "2026-12-23T12:44:00-08:00"
-    },
     {
       "id": "d-my0lpner-1xjr4",
       "type": "diaper",
       "at": "2026-12-23T12:15:00-08:00",
       "kind": "poop",
       "size": "small"
+    },
+    {
+      "id": "v-my0lq5je-j1dq6",
+      "type": "vitamin_d",
+      "at": "2026-12-23T11:45:00-08:00"
     },
     {
       "id": "f-my0lqfdq-mq25u",
