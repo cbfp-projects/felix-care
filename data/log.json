@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-24T06:01:14.035Z",
+  "updatedAt": "2026-12-24T06:15:55.808Z",
   "entries": [
+    {
+      "id": "f-my164c68-kmori",
+      "type": "feed",
+      "at": "2026-12-23T22:05:00-08:00",
+      "ml": 40
+    },
     {
       "id": "d-my15lfsj-2wu3s",
       "type": "diaper",
