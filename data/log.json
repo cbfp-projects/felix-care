@@ -1,8 +1,15 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-23T23:55:21.061Z",
+  "updatedAt": "2026-12-24T01:43:11.822Z",
   "entries": [
+    {
+      "id": "d-my0wdln2-ahtte",
+      "type": "diaper",
+      "at": "2026-12-23T17:15:00-08:00",
+      "kind": "pee",
+      "size": "big"
+    },
     {
       "id": "d-my0sijz6-6qg55",
       "type": "diaper",
