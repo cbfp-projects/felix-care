@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-26T15:17:20.606Z",
+  "updatedAt": "2026-12-26T17:02:22.934Z",
   "entries": [
+    {
+      "id": "f-my4o3due-wy4sn",
+      "type": "feed",
+      "at": "2026-12-26T08:25:00-08:00",
+      "ml": 45
+    },
     {
       "id": "d-my4kcaxq-63hnt",
       "type": "diaper",
