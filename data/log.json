@@ -1,8 +1,14 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-29T02:58:27.754Z",
+  "updatedAt": "2026-12-29T06:45:46.862Z",
   "entries": [
+    {
+      "id": "f-my8cdzhp-uiehz",
+      "type": "feed",
+      "at": "2026-12-28T22:35:00-08:00",
+      "ml": 80
+    },
     {
       "id": "d-my849hbs-dqqvh",
       "type": "diaper",
@@ -2938,6 +2944,16 @@
       "type": "feed",
       "at": "2026-11-27T15:25:00-08:00",
       "ml": 35
+    }
+  ],
+  "feedTargets": [
+    {
+      "from": "2026-11-27",
+      "ml": 660
+    },
+    {
+      "from": "2026-12-22",
+      "ml": 700
     }
   ]
 }
