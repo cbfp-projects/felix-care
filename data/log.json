@@ -1,8 +1,15 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-29T22:21:33.451Z",
+  "updatedAt": "2026-12-29T23:34:12.334Z",
   "entries": [
+    {
+      "id": "d-my9cetta-fmpba",
+      "type": "diaper",
+      "at": "2026-12-29T15:25:00-08:00",
+      "kind": "pee",
+      "size": "big"
+    },
     {
       "id": "f-my99sv5g-eszxb",
       "type": "feed",
