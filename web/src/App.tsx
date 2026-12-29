@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -36,7 +37,7 @@ const VOLUME_TICKS = [30, 60, 90, 120] as const;
 const PASSWORD_KEY = "felix-care-household-secret";
 const TREND_RANGE_WEEK = 7;
 const TREND_RANGE_MONTH = 30;
-type TrendRange = "week" | "month";
+type TrendRange = "week" | "month" | "all";
 
 type TrendDay = {
   key: string;
@@ -706,6 +707,117 @@ function FeedPace({
   );
 }
 
+/** Milk chamber: neck under the collar, then the bottle body. */
+const BOTTLE_PATH =
+  "M15 28h10v4.2c0 1.6 1.2 2.6 3.2 3.8 2.4 1.4 3.8 3.6 3.8 6.6V86c0 4.2-3.2 7.2-7.4 7.2H15.4C11.2 93.2 8 90.2 8 86V42.6c0-3 1.4-5.2 3.8-6.6 2-1.2 3.2-2.2 3.2-3.8V28z";
+const NIPPLE_PATH =
+  "M20 1.4c-4.2 0-6.6 2.8-6.6 6.2 0 2.8 1.8 4.6 3.2 6 .8.8 1.1 1.6 1.1 2.6h4.6c0-1 .3-1.8 1.1-2.6 1.4-1.4 3.2-3.2 3.2-6 0-3.4-2.4-6.2-6.6-6.2z";
+const COLLAR_PATH =
+  "M11.4 16.4h17.2c1.3 0 2.3 1 2.3 2.3v5.4c0 1.3-1 2.3-2.3 2.3H11.4c-1.3 0-2.3-1-2.3-2.3v-5.4c0-1.3 1-2.3 2.3-2.3z";
+const BOTTLE_BODY_TOP = 40;
+const BOTTLE_BODY_BOTTOM = 90;
+const BOTTLE_NECK_TOP = 29;
+const FEED_TONES = [
+  "var(--accent)",
+  "var(--diaper)",
+  "var(--bottle)",
+  "var(--vitamin)",
+  "#6b4c7a",
+  "#3d6b6b",
+  "var(--danger)",
+  "var(--muted)",
+] as const;
+
+function milkSurfaceY(ml: number, targetMl: number): number {
+  const target = Math.max(targetMl, 1);
+  const bodyH = BOTTLE_BODY_BOTTOM - BOTTLE_BODY_TOP;
+  if (ml <= target) {
+    const ratio = Math.max(0, ml / target);
+    return BOTTLE_BODY_BOTTOM - ratio * bodyH;
+  }
+  const overflow = Math.min(1, (ml - target) / (target * 0.18));
+  return BOTTLE_BODY_TOP - overflow * (BOTTLE_BODY_TOP - BOTTLE_NECK_TOP);
+}
+
+function FeedBottle({
+  ml,
+  targetMl,
+  feedMls,
+  dense,
+}: {
+  ml: number;
+  targetMl: number;
+  feedMls: number[];
+  dense: boolean;
+}) {
+  const clipId = useId().replace(/:/g, "");
+  const surface = milkSurfaceY(ml, targetMl);
+  const fillH = Math.max(0, BOTTLE_BODY_BOTTOM - surface);
+  const sum = ml || 1;
+  let cursor = BOTTLE_BODY_BOTTOM;
+
+  return (
+    <svg
+      className="feed-bottle"
+      viewBox="0 0 40 96"
+      preserveAspectRatio={dense ? "none" : "xMidYMax meet"}
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d={BOTTLE_PATH} />
+        </clipPath>
+      </defs>
+      <path className="feed-bottle-glass" d={BOTTLE_PATH} />
+      <g clipPath={`url(#${clipId})`}>
+        {ml > 0 &&
+          (dense || feedMls.length === 0 ? (
+            <rect
+              className="feed-bottle-milk"
+              x="0"
+              y={surface}
+              width="40"
+              height={fillH}
+            />
+          ) : (
+            feedMls.map((feedMl, i) => {
+              const h = (feedMl / sum) * fillH;
+              cursor -= h;
+              return (
+                <rect
+                  key={i}
+                  x="0"
+                  y={cursor}
+                  width="40"
+                  height={Math.max(h, 0.4)}
+                  fill={FEED_TONES[i % FEED_TONES.length]}
+                  opacity="0.88"
+                />
+              );
+            })
+          ))}
+        {!dense && (
+          <g className="feed-bottle-ticks">
+            <line x1="10.5" x2="14" y1="52" y2="52" />
+            <line x1="10.5" x2="14" y1="64" y2="64" />
+            <line x1="10.5" x2="14" y1="76" y2="76" />
+          </g>
+        )}
+        <line
+          className="feed-bottle-full"
+          x1="10"
+          x2="30"
+          y1={BOTTLE_BODY_TOP}
+          y2={BOTTLE_BODY_TOP}
+        />
+      </g>
+      <path className="feed-bottle-outline" d={BOTTLE_PATH} />
+      <path className="feed-bottle-collar" d={COLLAR_PATH} />
+      <path className="feed-bottle-nipple" d={NIPPLE_PATH} />
+    </svg>
+  );
+}
+
 function TrendSparks({
   series,
   selectedKey,
@@ -719,29 +831,11 @@ function TrendSparks({
   onRangeChange: (range: TrendRange) => void;
   onSelect: (key: string) => void;
 }) {
-  const selectedTarget =
-    series.find((s) => s.key === selectedKey)?.targetMl ??
-    series[series.length - 1]?.targetMl ??
-    700;
-  const ML_GUIDE_MAJOR = [
-    Math.round(selectedTarget / 3),
-    Math.round((selectedTarget * 2) / 3),
-    selectedTarget,
-  ];
-  const ML_GUIDE_MINOR = [
-    Math.round(selectedTarget / 6),
-    Math.round(selectedTarget / 2),
-    Math.round((selectedTarget * 5) / 6),
-  ];
   const DIAPER_GUIDE = 6;
   const plotH = 48;
-  const maxMl = Math.max(
-    selectedTarget,
-    ...series.map((s) => s.ml),
-    ...series.map((s) => s.targetMl),
-  );
+  const bottleH = range === "week" ? 96 : 78;
   const maxDiapers = Math.max(DIAPER_GUIDE, ...series.map((s) => s.diapers), 1);
-  const dense = range === "month";
+  const dense = range !== "week";
   const cols = `repeat(${series.length}, minmax(0, 1fr))`;
 
   function guideBottom(value: number, max: number): string {
@@ -750,87 +844,43 @@ function TrendSparks({
 
   return (
     <div className={`trends ${dense ? "trends-month" : "trends-week"}`}>
-      <div className="trend-row" aria-label="Daily feed volume">
+      <div className="trend-row trend-row-bottles" aria-label="Daily feed volume">
         <span className="trend-label">ml</span>
-        <div className="trend-plot" style={{ height: plotH }}>
-          {ML_GUIDE_MINOR.map((v) => (
-            <span
-              key={`ml-min-${v}`}
-              className="trend-guide minor"
-              style={{ bottom: guideBottom(v, maxMl) }}
-              aria-hidden="true"
-            />
-          ))}
-          {ML_GUIDE_MAJOR.map((v) => (
-            <span
-              key={`ml-maj-${v}`}
-              className="trend-guide major"
-              style={{ bottom: guideBottom(v, maxMl) }}
-              aria-hidden="true"
-            />
-          ))}
+        <div className="trend-plot trend-plot-bottles" style={{ height: bottleH }}>
           <div className="trend-bars" style={{ gridTemplateColumns: cols }}>
             {series.map((s, i) => {
               const selected = s.key === selectedKey;
-              const h = Math.max(
-                s.ml > 0 ? 4 : 2,
-                Math.round((s.ml / maxMl) * plotH),
-              );
-              const sum = s.ml || 1;
-              // Keep the value pill inside the plot; short bars sit it just above the floor.
-              const pillBottom = Math.max(h / 2, 9);
               const edge =
                 i <= 1 ? "edge-start" : i >= series.length - 2 ? "edge-end" : "";
               return (
                 <button
                   key={s.key}
                   type="button"
-                  className={`trend-col ${selected ? "active" : ""}`}
+                  className={`trend-col trend-col-bottle ${selected ? "active" : ""}`}
                   title={`${s.label}: ${s.ml} ml · target ${s.targetMl} ml · ${s.feeds} feeds`}
                   aria-label={`${s.label}: ${s.ml} milliliters, target ${s.targetMl}, ${s.feeds} feeds`}
                   onClick={() => onSelect(s.key)}
                 >
                   {selected && (
                     <span
-                      className={`trend-value ${edge}`.trim()}
-                      style={{ bottom: pillBottom }}
+                      className={`trend-value bottle-value ${edge}`.trim()}
                       aria-hidden="true"
                     >
                       {s.ml}
                     </span>
                   )}
-                  <span className="trend-stack" style={{ height: h }}>
-                    {s.feedMls.map((ml, i) => (
-                      <span
-                        key={`${s.key}-f${i}`}
-                        className={`trend-seg feed-tone-${i % 8}`}
-                        style={{ flex: `0 0 ${(ml / sum) * 100}%` }}
-                        title={`Feed ${i + 1}: ${ml} ml`}
-                      />
-                    ))}
-                  </span>
-                  <span
-                    className="trend-target"
-                    style={{ bottom: `${(s.targetMl / maxMl) * 100}%` }}
-                    title={`Target ${s.targetMl} ml`}
-                    aria-hidden="true"
+                  <FeedBottle
+                    ml={s.ml}
+                    targetMl={s.targetMl}
+                    feedMls={s.feedMls}
+                    dense={dense}
                   />
                 </button>
               );
             })}
           </div>
         </div>
-        <div className="trend-axis" style={{ height: plotH }} aria-hidden="true">
-          {ML_GUIDE_MAJOR.map((v) => (
-            <span
-              key={`ml-tick-${v}`}
-              className="trend-axis-tick"
-              style={{ bottom: guideBottom(v, maxMl) }}
-            >
-              {v}
-            </span>
-          ))}
-        </div>
+        <div className="trend-axis" style={{ height: bottleH }} aria-hidden="true" />
       </div>
 
       <div className="trend-row" aria-label="Daily diapers">
@@ -893,10 +943,12 @@ function TrendSparks({
             // Month packs ~30 columns — show ends + every 5th day + selection
             // so adjacent day numbers don't collide under the bars.
             const dayNum = Number(s.shortLabel);
+            const monthStart = s.shortLabel.length > 2;
             const showDense =
               selected ||
               i === 0 ||
               i === series.length - 1 ||
+              monthStart ||
               dayNum === 1 ||
               dayNum % 5 === 0;
             const show = !dense || showDense;
@@ -932,6 +984,15 @@ function TrendSparks({
           onClick={() => onRangeChange("month")}
         >
           Last month
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-pressed={range === "all"}
+          className={range === "all" ? "active" : ""}
+          onClick={() => onRangeChange("all")}
+        >
+          All time
         </button>
       </div>
     </div>
@@ -1014,21 +1075,29 @@ export default function App() {
 
   const trendSeries = useMemo(() => {
     const entries = log?.entries ?? [];
-    const days =
-      trendRange === "week" ? TREND_RANGE_WEEK : TREND_RANGE_MONTH;
+    const start =
+      trendRange === "all"
+        ? (log?.homecoming ?? today)
+        : shiftDayKey(
+            today,
+            -(trendRange === "week" ? TREND_RANGE_WEEK : TREND_RANGE_MONTH) + 1,
+          );
     const out: TrendDay[] = [];
-    for (let i = days - 1; i >= 0; i -= 1) {
-      const key = shiftDayKey(today, -i);
+    for (let key = start; key <= today; key = shiftDayKey(key, 1)) {
       const t = dayBreakdown(entries, key);
       const d = parseDayKey(key);
+      const dayNum = String(d.getDate());
       out.push({
         ...t,
         targetMl: targetForDay(log?.feedTargets ?? [], key),
         label:
           trendRange === "week"
             ? d.toLocaleDateString(undefined, { weekday: "short" })
-            : String(d.getDate()),
-        shortLabel: String(d.getDate()),
+            : d.toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+        shortLabel:
+          trendRange === "all" && d.getDate() === 1
+            ? d.toLocaleDateString(undefined, { month: "short" })
+            : dayNum,
       });
     }
     return out;
