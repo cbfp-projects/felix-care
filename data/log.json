@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-29T09:05:54.518Z",
+  "updatedAt": "2026-12-29T09:06:08.441Z",
   "entries": [
     {
       "id": "f-my8cdzhp-uiehz",
@@ -79,11 +79,6 @@
       "type": "feed",
       "at": "2026-12-28T03:45:00-08:00",
       "ml": 60
-    },
-    {
-      "id": "v-my8he6vp-w73f5",
-      "type": "vitamin_d",
-      "at": "2026-12-28T01:00:00-08:00"
     },
     {
       "id": "d-my8h0vow-nscik",
