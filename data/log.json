@@ -1,12 +1,18 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-29T09:07:05.628Z",
+  "updatedAt": "2026-12-29T09:25:36.925Z",
   "entries": [
     {
       "id": "v-my8heug9-geogx",
       "type": "vitamin_d",
       "at": "2026-12-29T01:00:00-08:00"
+    },
+    {
+      "id": "f-my8i3j8c-o8sdc",
+      "type": "feed",
+      "at": "2026-12-29T01:00:00-08:00",
+      "ml": 40
     },
     {
       "id": "d-my8hfpr0-5re0r",
