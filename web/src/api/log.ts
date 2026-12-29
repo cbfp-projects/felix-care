@@ -1,3 +1,4 @@
+import { normalizeFeedTargets } from "../feedTarget";
 import type { CareLog, LogEntry } from "../types";
 import {
   assertHouseholdSecret,
@@ -24,6 +25,7 @@ function normalize(log: CareLog): CareLog {
     ...log,
     version: 1,
     entries: sortEntries(log.entries),
+    feedTargets: normalizeFeedTargets(log.feedTargets),
   };
 }
 

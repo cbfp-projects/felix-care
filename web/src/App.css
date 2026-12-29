@@ -222,10 +222,6 @@
   outline-offset: 1px;
 }
 
-.trend-col {
-  position: relative;
-}
-
 /* ml total for the selected day, overlaid on its bar */
 .trend-value {
   position: absolute;
@@ -334,6 +330,94 @@
   font-weight: 600;
   z-index: 1;
   position: relative;
+}
+
+.feed-pace {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.feed-pace-head,
+.feed-pace-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.feed-pace-total {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-pace-unit {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.target-edit {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0;
+}
+
+.feed-pace-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 80%, var(--bg));
+  overflow: visible;
+}
+
+.feed-pace-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bottle) 82%, var(--line));
+}
+
+.feed-pace-mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--fg);
+}
+
+.feed-pace-foot {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.target-help {
+  margin: 0;
+  white-space: normal;
+}
+
+.trend-col {
+  position: relative;
+}
+
+.trend-target {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--fg) 55%, transparent);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .timeline-panel {
@@ -754,6 +838,7 @@
 
 .field input[type="datetime-local"],
 .field input[type="time"],
+.field input[type="date"],
 .field input[type="number"] {
   width: 100%;
   border: 1px solid var(--line);

@@ -29,9 +29,17 @@ export type VitaminDEntry = {
 
 export type LogEntry = FeedEntry | DiaperEntry | VitaminDEntry;
 
+/** Daily feed target that applies from `from` (YYYY-MM-DD) until the next step. */
+export type FeedTargetStep = {
+  from: string;
+  ml: number;
+};
+
 export type CareLog = {
   version: 1;
   homecoming: string;
   updatedAt: string;
   entries: LogEntry[];
+  /** Oldest → newest. Missing logs use the built-in history. */
+  feedTargets?: FeedTargetStep[];
 };

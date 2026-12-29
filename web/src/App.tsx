@@ -7,6 +7,11 @@ import {
   type CSSProperties,
 } from "react";
 import { canSaveToGitHub, fetchLog, newId, saveLog } from "./api/log";
+import {
+  paceMl,
+  targetForDay,
+  upsertFeedTarget,
+} from "./feedTarget";
 import type { CareLog, DiaperKind, DiaperSize, LogEntry } from "./types";
 import {
   dayAndTimeToDatetimeLocal,
@@ -23,7 +28,7 @@ import {
 } from "./time";
 import "./App.css";
 
-type Sheet = "diaper" | "feed" | "vitamin_d" | null;
+type Sheet = "diaper" | "feed" | "vitamin_d" | "target" | null;
 
 const VOLUME_MIN = 0;
 const VOLUME_MAX = 150;
@@ -38,6 +43,7 @@ type TrendDay = {
   label: string;
   shortLabel: string;
   ml: number;
+  targetMl: number;
   feeds: number;
   diapers: number;
   /** Chronological (oldest → newest); stack draws bottom → top */
@@ -65,6 +71,7 @@ function dayBreakdown(entries: LogEntry[], key: string): TrendDay {
     label: "",
     shortLabel: "",
     ml,
+    targetMl: 0,
     feeds: feedMls.length,
     diapers: diaperKinds.length,
     feedMls,
@@ -638,6 +645,67 @@ function DayTimeline({
   );
 }
 
+function FeedPace({
+  totalMl,
+  targetMl,
+  pace,
+  isToday,
+  onEditTarget,
+}: {
+  totalMl: number;
+  targetMl: number;
+  pace: number;
+  isToday: boolean;
+  onEditTarget: () => void;
+}) {
+  const scale = Math.max(targetMl, totalMl, 1);
+  const fillPct = Math.min(100, (totalMl / scale) * 100);
+  const pacePct = Math.min(100, (pace / scale) * 100);
+  const delta = totalMl - pace;
+  const paceLabel = isToday
+    ? delta === 0
+      ? "on pace"
+      : delta > 0
+        ? `${delta} ml ahead of pace`
+        : `${-delta} ml behind pace`
+    : totalMl >= targetMl
+      ? "reached target"
+      : `${targetMl - totalMl} ml under target`;
+
+  return (
+    <div className="feed-pace">
+      <div className="feed-pace-head">
+        <span className="feed-pace-total">
+          {totalMl}
+          <span className="feed-pace-unit"> / {targetMl} ml</span>
+        </span>
+        <button type="button" className="target-edit" onClick={onEditTarget}>
+          Target {targetMl}
+        </button>
+      </div>
+      <div
+        className="feed-pace-track"
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={targetMl}
+        aria-valuenow={totalMl}
+        aria-label={`${totalMl} of ${targetMl} milliliters, pace ${pace}`}
+      >
+        <span className="feed-pace-fill" style={{ width: `${fillPct}%` }} />
+        <span
+          className="feed-pace-mark"
+          style={{ left: `${pacePct}%` }}
+          title={isToday ? `Pace ${pace} ml` : `Target ${targetMl} ml`}
+        />
+      </div>
+      <div className="feed-pace-foot">
+        <span>{isToday ? `Pace ${pace} ml` : `Target ${targetMl} ml`}</span>
+        <span>{paceLabel}</span>
+      </div>
+    </div>
+  );
+}
+
 function TrendSparks({
   series,
   selectedKey,
@@ -651,13 +719,26 @@ function TrendSparks({
   onRangeChange: (range: TrendRange) => void;
   onSelect: (key: string) => void;
 }) {
-  const ML_GUIDE_MAJOR = [220, 440, 660] as const;
-  const ML_GUIDE_MINOR = [110, 330, 550] as const;
+  const selectedTarget =
+    series.find((s) => s.key === selectedKey)?.targetMl ??
+    series[series.length - 1]?.targetMl ??
+    700;
+  const ML_GUIDE_MAJOR = [
+    Math.round(selectedTarget / 3),
+    Math.round((selectedTarget * 2) / 3),
+    selectedTarget,
+  ];
+  const ML_GUIDE_MINOR = [
+    Math.round(selectedTarget / 6),
+    Math.round(selectedTarget / 2),
+    Math.round((selectedTarget * 5) / 6),
+  ];
   const DIAPER_GUIDE = 6;
   const plotH = 48;
   const maxMl = Math.max(
-    ML_GUIDE_MAJOR[ML_GUIDE_MAJOR.length - 1]!,
+    selectedTarget,
     ...series.map((s) => s.ml),
+    ...series.map((s) => s.targetMl),
   );
   const maxDiapers = Math.max(DIAPER_GUIDE, ...series.map((s) => s.diapers), 1);
   const dense = range === "month";
@@ -705,8 +786,8 @@ function TrendSparks({
                   key={s.key}
                   type="button"
                   className={`trend-col ${selected ? "active" : ""}`}
-                  title={`${s.label}: ${s.ml} ml · ${s.feeds} feeds`}
-                  aria-label={`${s.label}: ${s.ml} milliliters, ${s.feeds} feeds`}
+                  title={`${s.label}: ${s.ml} ml · target ${s.targetMl} ml · ${s.feeds} feeds`}
+                  aria-label={`${s.label}: ${s.ml} milliliters, target ${s.targetMl}, ${s.feeds} feeds`}
                   onClick={() => onSelect(s.key)}
                 >
                   {selected && (
@@ -728,6 +809,12 @@ function TrendSparks({
                       />
                     ))}
                   </span>
+                  <span
+                    className="trend-target"
+                    style={{ bottom: `${(s.targetMl / maxMl) * 100}%` }}
+                    title={`Target ${s.targetMl} ml`}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
@@ -861,6 +948,9 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [viewDay, setViewDay] = useState(() => dayKey(new Date()));
   const [trendRange, setTrendRange] = useState<TrendRange>("week");
+  const [now, setNow] = useState(() => new Date());
+  const [targetMl, setTargetMl] = useState(700);
+  const [targetFrom, setTargetFrom] = useState(() => dayKey(new Date()));
 
   const [diaperKind, setDiaperKind] = useState<DiaperKind>("pee");
   const [diaperSize, setDiaperSize] = useState<DiaperSize>("small");
@@ -901,6 +991,11 @@ export default function App() {
   }, [load]);
 
   useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
     function onVisible() {
       if (document.visibilityState === "visible" && !saving) {
         void load();
@@ -928,6 +1023,7 @@ export default function App() {
       const d = parseDayKey(key);
       out.push({
         ...t,
+        targetMl: targetForDay(log?.feedTargets ?? [], key),
         label:
           trendRange === "week"
             ? d.toLocaleDateString(undefined, { weekday: "short" })
@@ -964,6 +1060,15 @@ export default function App() {
       ),
     );
     setSheet("feed");
+    setStatus(null);
+  }
+
+  function openTarget() {
+    setEditingId(null);
+    const current = targetForDay(log?.feedTargets ?? [], today);
+    setTargetMl(current);
+    setTargetFrom(today);
+    setSheet("target");
     setStatus(null);
   }
 
@@ -1078,6 +1183,25 @@ export default function App() {
     );
   }
 
+  async function submitTarget() {
+    if (!log) return;
+    if (!Number.isFinite(targetMl) || targetMl < 100 || targetMl > 2000) {
+      setError("Enter a daily target between 100 and 2000 ml");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetFrom)) {
+      setError("Choose the date this target starts");
+      return;
+    }
+    await persist(
+      {
+        ...log,
+        feedTargets: upsertFeedTarget(log.feedTargets ?? [], targetFrom, targetMl),
+      },
+      `care: feed target ${Math.round(targetMl)}ml from ${targetFrom}`,
+    );
+  }
+
   async function deleteEditing() {
     if (!log || !editingId) return;
     if (!window.confirm("Delete this entry?")) return;
@@ -1088,6 +1212,12 @@ export default function App() {
   }
 
   const dayTitle = formatDayHeading(viewDay, today);
+  const dayTarget = targetForDay(log?.feedTargets ?? [], viewDay);
+  const dayFeedMl = dayEntries.reduce(
+    (sum, entry) => (entry.type === "feed" ? sum + entry.ml : sum),
+    0,
+  );
+  const dayPace = paceMl(dayTarget, viewDay, today, now);
 
   return (
     <div className="app">
@@ -1126,6 +1256,15 @@ export default function App() {
       <section className="panel timeline-panel">
         <h2>{dayTitle}</h2>
         {loading && <div className="sub">Loading…</div>}
+        {!loading && log && (
+          <FeedPace
+            totalMl={dayFeedMl}
+            targetMl={dayTarget}
+            pace={dayPace}
+            isToday={viewDay === today}
+            onEditTarget={openTarget}
+          />
+        )}
         {!loading && dayEntries.length === 0 && (
           <div className="sub timeline-empty">Nothing logged</div>
         )}
@@ -1290,6 +1429,69 @@ export default function App() {
                 Delete
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {sheet === "target" && (
+        <div className="overlay" role="dialog" aria-modal="true">
+          <div className="sheet">
+            <h2>Daily feed target</h2>
+            <p className="sub target-help">
+              Change this only when the pediatrician sets a new daily amount.
+              Earlier days keep the target that applied then.
+            </p>
+            <div className="field">
+              <label htmlFor="target-ml">Target (ml / day)</label>
+              <input
+                id="target-ml"
+                type="number"
+                min={100}
+                max={2000}
+                step={10}
+                value={targetMl}
+                onChange={(ev) => setTargetMl(Number(ev.target.value))}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="target-from">Starts on</label>
+              <input
+                id="target-from"
+                type="date"
+                value={targetFrom}
+                onChange={(ev) => setTargetFrom(ev.target.value)}
+              />
+            </div>
+            {githubSave && (
+              <div className="field">
+                <label htmlFor="pw-t">Household password</label>
+                <input
+                  id="pw-t"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(ev) => setPassword(ev.target.value)}
+                />
+              </div>
+            )}
+            <div className="sheet-actions">
+              <button
+                type="button"
+                className="cancel"
+                onClick={closeSheet}
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="submit"
+                onClick={() => void submitTarget()}
+                disabled={saving}
+              >
+                {saving ? "Saving…" : "Save"}
+              </button>
+            </div>
           </div>
         </div>
       )}
