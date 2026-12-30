@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2026-12-30T20:19:09.049Z",
+  "updatedAt": "2026-12-30T21:07:33.814Z",
   "entries": [
     {
       "id": "d-myakvu60-67uyg",
@@ -9,6 +9,12 @@
       "at": "2026-12-30T12:19:00-08:00",
       "kind": "pee",
       "size": "big"
+    },
+    {
+      "id": "f-myamm3hy-q39zk",
+      "type": "feed",
+      "at": "2026-12-30T12:05:00-08:00",
+      "ml": 100
     },
     {
       "id": "d-myafjis9-j3kdu",
