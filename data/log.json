@@ -1,7 +1,7 @@
 {
   "version": 1,
   "homecoming": "2026-11-27",
-  "updatedAt": "2027-01-02T01:05:25.197Z",
+  "updatedAt": "2027-01-02T01:05:37.015Z",
   "entries": [
     {
       "id": "d-mydjpfr0-6sdhb",
@@ -14,7 +14,7 @@
       "id": "f-mydka0qt-14d42",
       "type": "feed",
       "at": "2027-01-01T13:50:00-08:00",
-      "ml": 60
+      "ml": 80
     },
     {
       "id": "f-mydh0zra-pf24e",
